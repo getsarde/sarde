@@ -21,7 +21,15 @@ Press **Ctrl+K** (Windows and Linux) or **Cmd+K** (macOS), or click the search b
 
 <!-- SCREENSHOT: search-modal - search modal with results list and keyboard hints -->
 
-Type a query to see results. Each page that matches appears once, with its best-matching sections listed beneath it. A page with more than three matching sections ends with a **Show N more sections** row that reveals the rest. Pages are ordered by relevance: a match in the page's title or description counts most, and several matching sections count more than one.
+Type a query to see results. Each page that matches appears once, with its best-matching sections listed beneath it. A page with more than three matching sections ends with a **Show N more sections** row that reveals the rest.
+
+Pages are ordered by relevance:
+
+- A page whose title contains the query as typed comes before pages that only mention it.
+- A page that contains every word of the query as a whole word comes before pages that match part of a longer word. Searching `cors` ranks pages about CORS above pages about `corner-shape`.
+- A page with several matching sections ranks above a page with one.
+
+Search looks for misspellings only when fewer than five pages match the query as typed, and lists those pages last. Searching `fronmatter` still finds the frontmatter pages.
 
 Use the arrow keys to move through the rows, Enter to open a page or section, and Escape to close the modal.
 

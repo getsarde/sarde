@@ -26,10 +26,6 @@
   var activeSection = "";
   var availableSections = [];
   var filtersRendered = false;
-  // High enough to return every hit: the groups, their order and the count
-  // are only right when all of a page's hits are in. Scoring is the cost of a
-  // query, not the number of hits returned (10,000 hits add a few ms).
-  var HIT_LIMIT = 100000;
   var GROUPS_PER_BATCH = 20;
   var SECTIONS_SHOWN = 3;
   var RECENT_KEY = "sarde-recent-searches:" + ((window.__SARDE__ && window.__SARDE__.siteId) || "default");
@@ -234,7 +230,8 @@
       availableSections = Object.keys(sectionSet).sort();
       renderFilterChips();
 
-      return { orama: orama, db: db };
+      var stem = langMod && langMod.stemmer ? langMod.stemmer : function (w) { return w; };
+      return { orama: orama, db: db, stem: stem };
     });
     return dbPromise;
   }
@@ -400,20 +397,45 @@
 
   // --- Search ---
 
-  // Every hit is fetched in one query so they can be grouped by page; the
-  // list then renders a batch of groups at a time.
-  function buildSearchOpts(term) {
+  // --- ranking: no DOM below, scored by sarde-benchmark ---
+  // Everything from here to "end ranking" reads only its arguments and these
+  // constants, so the benchmark runs this exact code outside a browser.
+
+  // High enough to return every hit: the groups, their order and the count
+  // are only right when all of a page's hits are in. Scoring is the cost of a
+  // query, not the number of hits returned (10,000 hits add a few ms).
+  var HIT_LIMIT = 100000;
+  // A page that holds every query word as a whole word, not as the start of
+  // a longer one, scores this many times higher.
+  var EXACT_BOOST = 2;
+  // A page whose title contains the query as typed scores this many times
+  // higher.
+  var TITLE_PHRASE_BOOST = 3;
+  // Otherwise, a page whose title has words that begin with the query as
+  // typed ("deploy" in "Deployment") scores this many times higher. It covers
+  // a query still being typed and words the stemmer splits apart.
+  var TITLE_PREFIX_BOOST = 1.5;
+  // Otherwise, a page whose title contains every word of a query of two or
+  // more words scores this many times higher.
+  var TITLE_TERMS_BOOST = 2;
+  // Typo matches are looked for only when fewer pages than this match the
+  // query as typed, and they are listed after those pages.
+  var FUZZY_BELOW = 5;
+
+  // buildSearchOpts gives the options of one query. filters holds the version
+  // and collection the results are limited to; extra sets how words match.
+  function buildSearchOpts(term, filters, extra) {
     var opts = {
       term: term,
       properties: ["title", "content", "description", "tags"],
       boost: { title: 5, tags: 2.5, description: 2 },
       limit: HIT_LIMIT,
-      offset: 0,
-      tolerance: 1
+      offset: 0
     };
+    Object.keys(extra || {}).forEach(function (k) { opts[k] = extra[k]; });
     var where = {};
-    if (searchVersion) where.version = { eq: searchVersion };
-    if (activeSection) where.section = { eq: activeSection };
+    if (filters && filters.version) where.version = { eq: filters.version };
+    if (filters && filters.section) where.section = { eq: filters.section };
     if (Object.keys(where).length) opts.where = where;
     return opts;
   }
@@ -463,6 +485,105 @@
     return groups;
   }
 
+  // normalizeText lowers text and turns everything but letters and digits
+  // into single spaces, so "Cache-Control" and "cache control" compare equal.
+  function normalizeText(text) {
+    return (text || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  }
+
+  // stemWords gives the stems of the words of text, so that "Deployment" and
+  // "deploy" compare equal the way they do in the search engine.
+  function stemWords(text, stem) {
+    var normalized = normalizeText(text);
+    return normalized ? normalized.split(" ").map(stem) : [];
+  }
+
+  // rankGroups re-scores page groups by how closely they match the query as
+  // typed, then orders them. exactUrls holds the pages with every query word
+  // as a whole word. The title tests use the query before stop words are
+  // dropped, which is what finds a page titled "x is not a function".
+  function rankGroups(groups, exactUrls, query, stem) {
+    var words = stemWords(query, stem);
+    var phrase = words.join(" ");
+    var typed = normalizeText(query);
+    groups.forEach(function (g) {
+      var factor = exactUrls[g.url] ? EXACT_BOOST : 1;
+      var titleStems = stemWords(g.page.title, stem);
+      if (phrase && (" " + titleStems.join(" ") + " ").indexOf(" " + phrase + " ") !== -1) {
+        factor *= TITLE_PHRASE_BOOST;
+      } else if (typed && (" " + normalizeText(g.page.title)).indexOf(" " + typed) !== -1) {
+        factor *= TITLE_PREFIX_BOOST;
+      } else if (words.length > 1) {
+        var titleWords = {};
+        titleStems.forEach(function (w) { titleWords[w] = true; });
+        if (words.every(function (w) { return titleWords[w] === true; })) factor *= TITLE_TERMS_BOOST;
+      }
+      g.score *= factor;
+    });
+    groups.sort(function (a, b) { return (b.score - a.score) || (a.order - b.order); });
+    return groups;
+  }
+
+  // titleMatches returns a group for each page whose title contains the query
+  // as typed, shortest title first, leaving out the pages in seen. The search
+  // engine drops stop words, so a query made only of them, such as "for of",
+  // finds nothing there; the titles are the one place left to look.
+  function titleMatches(query, pages, filters, seen, stem) {
+    var phrase = stemWords(query, stem).join(" ");
+    if (!phrase) return [];
+    var found = [];
+    Object.keys(pages).forEach(function (url) {
+      var d = pages[url];
+      if (seen[url]) return;
+      if (filters && filters.version && d.version !== filters.version) return;
+      if (filters && filters.section && d.section !== filters.section) return;
+      var title = stemWords(d.title, stem).join(" ");
+      if ((" " + title + " ").indexOf(" " + phrase + " ") === -1) return;
+      found.push({ url: url, page: d, pageMatched: true, sections: [], score: 0, best: 0, pageScore: 0, sum: 0, order: title.length });
+    });
+    found.sort(function (a, b) { return (a.order - b.order) || (a.url < b.url ? -1 : 1); });
+    return found;
+  }
+
+  // searchPages runs a search and resolves to its page groups, best first.
+  // Two queries always run: a broad one (whole words and word beginnings,
+  // any query word), which gives the pages and their base scores, and a
+  // strict one (whole words, every query word), which says which pages
+  // rankGroups boosts. When the broad one finds few pages, two more sources
+  // are added after them: pages whose title contains the query as typed,
+  // then the pages of a typo-tolerant query, marked fuzzy.
+  function searchPages(orama, db, term, pages, stem, filters) {
+    function run(extra) {
+      return Promise.resolve(orama.search(db, buildSearchOpts(term, filters, extra))).then(function (res) {
+        return groupHits(res && res.hits ? res.hits : [], pages);
+      });
+    }
+    return Promise.all([
+      run({ tolerance: 0 }),
+      run({ exact: true, tolerance: 0, threshold: 0 })
+    ]).then(function (found) {
+      var exactUrls = {};
+      found[1].forEach(function (g) { exactUrls[g.url] = true; });
+      var groups = rankGroups(found[0], exactUrls, term, stem);
+      if (groups.length >= FUZZY_BELOW) return groups;
+      var seen = {};
+      groups.forEach(function (g) { seen[g.url] = true; });
+      titleMatches(term, pages, filters, seen, stem).forEach(function (g) {
+        seen[g.url] = true;
+        groups.push(g);
+      });
+      return run({ tolerance: 1 }).then(function (fuzzy) {
+        fuzzy.forEach(function (g) {
+          if (seen[g.url]) return;
+          g.fuzzy = true;
+          groups.push(g);
+        });
+        return groups;
+      });
+    });
+  }
+  // --- end ranking ---
+
   function showMinLengthMessage() {
     if (!initial) return;
     clearChildren(initial);
@@ -502,13 +623,13 @@
     results.hidden = false;
     showSpinner(results);
     loadIndex().then(function (ctx) {
-      return ctx.orama.search(ctx.db, buildSearchOpts(term));
-    }).then(function (res) {
+      var filters = { version: searchVersion, section: activeSection };
+      return searchPages(ctx.orama, ctx.db, term, pageByUrl, ctx.stem, filters);
+    }).then(function (groups) {
       // A slower, older query must not replace the results of a newer one.
       if (term !== lastTerm) return;
-      var hits = res && res.hits ? res.hits : [];
       resetResults();
-      currentGroups = groupHits(hits, pageByUrl);
+      currentGroups = groups;
       if (currentGroups.length) saveRecentSearch(term);
       render(term);
       if (isFullMode && currentGroups.length) {

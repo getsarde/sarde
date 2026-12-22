@@ -13,7 +13,7 @@ During the build, the plugin extracts searchable content from every non-draft pa
 
 ## Search index structure
 
-Each page produces one page document plus one document per heading. The page's text is divided between them at the headings, so a result links to the section that contains the match. The search modal groups the documents of one page: it lists the page once, with its matching sections beneath it, and orders pages by the combined score of their documents.
+Each page produces one page document plus one document per heading. The page's text is divided between them at the headings, so a result links to the section that contains the match. The search modal groups the documents of one page: it lists the page once, with its matching sections beneath it, and orders pages by the combined score of their documents. A page scores higher when it contains every query word as a whole word, and higher again when its title contains the query. Pages that match only with a one-letter misspelling are added last, and only when fewer than five pages match the query as typed.
 
 ### Page document fields
 
