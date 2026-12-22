@@ -26,7 +26,10 @@
   var activeSection = "";
   var availableSections = [];
   var filtersRendered = false;
-  var HIT_LIMIT = 1000;
+  // High enough to return every hit: the groups, their order and the count
+  // are only right when all of a page's hits are in. Scoring is the cost of a
+  // query, not the number of hits returned (10,000 hits add a few ms).
+  var HIT_LIMIT = 100000;
   var GROUPS_PER_BATCH = 20;
   var SECTIONS_SHOWN = 3;
   var RECENT_KEY = "sarde-recent-searches:" + ((window.__SARDE__ && window.__SARDE__.siteId) || "default");
