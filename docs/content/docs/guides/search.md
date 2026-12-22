@@ -29,7 +29,9 @@ Pages are ordered by relevance:
 - A page that contains every word of the query as a whole word comes before pages that match part of a longer word. Searching `cors` ranks pages about CORS above pages about `corner-shape`.
 - A page with several matching sections ranks above a page with one.
 
-Search looks for misspellings only when fewer than five pages match the query as typed, and lists those pages last. Searching `fronmatter` still finds the frontmatter pages.
+Search looks for misspellings only when fewer than five pages match the query as typed, and lists those pages last. It accepts one wrong, missing or extra letter, or two neighbouring letters swapped, in words of four or more letters. Searching `fronmatter` or `frontmattre` still finds the frontmatter pages.
+
+A name with punctuation inside it, such as `max_content_length`, `box-shadow` or `sarde.yaml`, is found whole or by one of its words. Searching the whole name lists only the pages that contain it.
 
 Use the arrow keys to move through the rows, Enter to open a page or section, and Escape to close the modal.
 
@@ -51,7 +53,16 @@ Search results are scoped to where the reader is:
 
 ### Language support
 
-Each language gets language-aware tokenization when Sarde ships a stemmer for it: Arabic, Danish, Dutch, English, Finnish, French, German, Italian, Norwegian, Portuguese, Russian, Spanish, Swedish, and Turkish. For these, search applies the language's stemming rules (searching *manger* matches *mangeons*) and filters common stopwords. Regional codes fall back to their base language (`pt-BR` uses the Portuguese stemmer). Languages without a stemmer still work with default tokenization. The built output includes only the stemmers for the languages the site uses.
+Search works in any language. Readers can type a query without its accents: `informacion` finds "Información", and `strasse` finds "Straße".
+
+Sarde ships word-form rules (a stemmer and a list of common words to ignore) for 28 languages: Arabic, Armenian, Bulgarian, Danish, Dutch, English, Finnish, French, German, Greek, Hindi, Hungarian, Indonesian, Irish, Italian, Lithuanian, Nepali, Norwegian, Portuguese, Romanian, Russian, Sanskrit, Serbian, Spanish, Swedish, Tamil, Turkish, and Ukrainian. In these languages a word matches its other forms: searching *manger* matches *mangeons*. Regional codes use their base language (`pt-BR` uses Portuguese), and Bokmål (`nb`) and Nynorsk (`nn`) use Norwegian. In other languages, words match as written, by their beginning, and with the misspellings described under [Opening search](#opening-search). The built output includes only the files for the languages the site uses.
+
+Chinese, Japanese, Thai, Lao, Khmer, and Burmese are written without spaces between words. Search splits their text into words with the browser's `Intl.Segmenter`, so a query finds a word inside a sentence.
+
+Two limits apply in every language:
+
+- A query finds a word by its beginning, not by its middle. `leiste` does not find a page that only says "Seitenleiste" in its text. When fewer than five pages match, search also looks inside the words of page titles and headings, which does find it there.
+- A query made only of punctuation, such as `??`, returns nothing.
 
 ## Per-heading indexing
 

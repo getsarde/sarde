@@ -20,7 +20,6 @@
   // how many of them are in the list so far.
   var currentGroups = [];
   var renderedGroups = 0;
-  var pageByUrl = {};
   // The group and document behind each result row.
   var rowData = new WeakMap();
   var activeSection = "";
@@ -193,9 +192,11 @@
   function loadIndex() {
     if (dbPromise) return dbPromise;
     // Base language subtag ("pt-BR" -> "pt") names the stemmer module the
-    // build emitted for this lane; a missing module (unsupported language)
-    // resolves to null and search falls back to default tokenization.
+    // build emitted for this lane; a missing module (a language without a
+    // stemmer) resolves to null and words are matched as written.
     var langBase = (searchLang || "en").toLowerCase().split(/[-_]/)[0];
+    // Bokmal and Nynorsk share the Norwegian module.
+    if (langBase === "nb" || langBase === "nn") langBase = "no";
     dbPromise = Promise.all([
       import(_base + "/assets/vendor/orama/orama.esm.js"),
       fetch(_base + "/search-index." + (searchLang || "en") + ".json").then(function (r) { return r.json(); }),
@@ -204,35 +205,23 @@
       var orama = arr[0], docs = arr[1], langMod = arr[2];
       var stemmer = langMod && langMod.stemmer;
       if (stemmer && langBase === "en") stemmer = consistentStem(stemmer);
+      var tokenizer = createTokenizer(searchLang || "en", { stemmer: stemmer, stopwords: langMod && langMod.stopwords });
       var schema = { id: "string", title: "string", url: "string", content: "string", description: "string", section: "enum", tags: "string[]", version: "enum", breadcrumb: "string", kind: "enum", anchor: "string" };
-      var db;
-      if (langMod && langMod.language && langMod.stemmer) {
-        db = orama.create({
-          schema: schema,
-          components: {
-            tokenizer: {
-              language: langMod.language,
-              stemming: true,
-              stemmer: stemmer,
-              stopWords: langMod.stopwords || undefined
-            }
-          }
-        });
-      } else {
-        db = orama.create({ schema: schema });
-      }
+      var db = orama.create({ schema: schema, components: { tokenizer: tokenizer.orama } });
       orama.insertMultiple(db, docs);
 
       var sectionSet = {};
-      pageByUrl = {};
+      var pages = {};
+      var headings = [];
       docs.forEach(function (d) {
         if (d.section) sectionSet[d.section] = true;
-        if (d.kind !== "heading") pageByUrl[d.url] = d;
+        if (d.kind === "heading") headings.push(d);
+        else pages[d.url] = d;
       });
       availableSections = Object.keys(sectionSet).sort();
       renderFilterChips();
 
-      return { orama: orama, db: db, stem: stemmer || function (w) { return w; } };
+      return { orama: orama, db: db, tokenizer: tokenizer, index: { pages: pages, headings: headings } };
     });
     return dbPromise;
   }
@@ -499,38 +488,190 @@
     return groups;
   }
 
-  // normalizeText lowers text and turns everything but letters and digits
-  // into single spaces, so "Cache-Control" and "cache control" compare equal.
-  function normalizeText(text) {
-    return (text || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  // Characters that end a word: everything but letters, digits and marks.
+  var WORD_BREAK = /[^\p{L}\p{N}\p{M}]+/u;
+  // What separates one written name from the next: everything but letters,
+  // digits, marks and the three characters that join the parts of a name,
+  // as in "var_dump", "box-shadow" and "astro.config.mjs".
+  var NAME_BREAK = /[^\p{L}\p{N}\p{M}_.\-]+/u;
+  var NAME_EDGES = /^[_.\-]+|[_.\-]+$/g;
+  var LATIN = /\p{Script=Latin}/u;
+  var MARKS = /\p{M}/gu;
+  // Scripts written without spaces between words. Text in them is split by
+  // Intl.Segmenter, and a query of two characters is a whole word.
+  var UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+  // Latin letters that Unicode does not decompose into a letter and an accent.
+  var UNDECOMPOSED = {
+    "\u0142": "l", "\u00f8": "o", "\u0111": "d", "\u00f0": "d", "\u0127": "h", "\u0131": "i",
+    "\u0140": "l", "\u00df": "ss", "\u00e6": "ae", "\u0153": "oe", "\u00fe": "th"
+  };
+  var UNDECOMPOSED_PATTERN = /[\u0142\u00f8\u0111\u00f0\u0127\u0131\u0140\u00df\u00e6\u0153\u00fe]/g;
+  // A query word shorter than this does not match with a typo or with two
+  // letters swapped: one change in a short word gives another word.
+  var MIN_FUZZY_LENGTH = 4;
+  // The most swapped-letter spellings tried for one query.
+  var MAX_SWAPS = 24;
+  // The most pages the search inside titles adds.
+  var MAX_INFIX = 50;
+
+  // foldAccents removes the accents of a lower-case word in Latin script, so
+  // that "cafe" finds a page that spells it with an accent. Words in other scripts
+  // are returned unchanged: there a combining mark makes a different letter.
+  function foldAccents(word) {
+    if (!LATIN.test(word)) return word;
+    return word.normalize("NFD").replace(MARKS, "")
+      .replace(UNDECOMPOSED_PATTERN, function (letter) { return UNDECOMPOSED[letter]; })
+      .normalize("NFC");
   }
 
-  // stemWords gives the stems of the words of text, so that "Deployment" and
-  // "deploy" compare equal the way they do in the search engine.
-  function stemWords(text, stem) {
-    var normalized = normalizeText(text);
-    return normalized ? normalized.split(" ").map(stem) : [];
+  // createTokenizer makes the tokenizer that pages and queries both go
+  // through, for any language. language holds the stemmer and the stop words
+  // of the language when Sarde ships them.
+  //
+  // A name such as "var_dump" or "box-shadow" is indexed as its words and
+  // also whole. A query for "dump" finds it, and a query for the name finds
+  // the pages that hold the name, not every page that says "var".
+  //
+  // A word is indexed in up to two forms: stemmed after its accents are
+  // removed, and stemmed as written with the accents removed afterwards. A
+  // stemmer knows an ending such as the Spanish "-cion" only with its accent,
+  // so the second form keeps "informacion" (with the accent) next to
+  // "informar", and the first lets a query typed without the accent find it.
+  function createTokenizer(lang, language) {
+    language = language || {};
+    var stemmer = language.stemmer;
+    var stopwords = new Set(language.stopwords || []);
+    var formsCache = new Map();
+    var foldCache = new Map();
+    var segmenter = null;
+    try {
+      segmenter = new Intl.Segmenter(lang || undefined, { granularity: "word" });
+    } catch (e) {
+      // No Intl.Segmenter, or a language tag it rejects: words are split on
+      // spaces and punctuation alone.
+    }
+
+    // True while a query is being tokenized (see asQuery).
+    var forQuery = false;
+
+    // split returns the lower-case words of text, in order. names says what
+    // a name made of several words, such as "var_dump", gives: "parts" its
+    // words, "both" its words and then the name, "whole" the name alone.
+    function split(text, names) {
+      var lower = text.toLowerCase();
+      var parts = [lower];
+      if (segmenter && UNSPACED.test(lower)) {
+        parts = [];
+        var it = segmenter.segment(lower)[Symbol.iterator]();
+        for (var step = it.next(); !step.done; step = it.next()) {
+          if (step.value.isWordLike) parts.push(step.value.segment);
+        }
+      }
+      var words = [];
+      parts.forEach(function (part) {
+        part.split(NAME_BREAK).forEach(function (name) {
+          name = name.replace(NAME_EDGES, "");
+          if (!name) return;
+          var inName = name.split(WORD_BREAK).filter(Boolean);
+          var isName = inName.length > 1;
+          if (!isName || names !== "whole") inName.forEach(function (word) { words.push(word); });
+          if (isName && names !== "parts") words.push(name);
+        });
+      });
+      return words;
+    }
+
+    // forms returns the one or two forms a word is indexed in. The first is
+    // the one title comparisons use. A name of several words has one form,
+    // as written: its words are stemmed on their own.
+    function forms(word) {
+      var f = formsCache.get(word);
+      if (f) return f;
+      var folded = foldAccents(word);
+      if (WORD_BREAK.test(word)) {
+        f = [folded];
+        formsCache.set(word, f);
+        return f;
+      }
+      f = [stemmer ? stemmer(folded) : folded];
+      if (stemmer && folded !== word) {
+        var other = foldAccents(stemmer(word));
+        if (other && other !== f[0]) f.push(other);
+      }
+      if (!f[0]) f = f.slice(1);
+      formsCache.set(word, f);
+      return f;
+    }
+
+    function tokenize(text) {
+      if (typeof text !== "string") return [text];
+      var tokens = new Set();
+      split(text, forQuery ? "whole" : "both").forEach(function (word) {
+        if (stopwords.has(word)) return;
+        forms(word).forEach(function (form) { tokens.add(form); });
+      });
+      return Array.from(tokens);
+    }
+
+    return {
+      // What Orama takes as its tokenizer. It accepts only the names of the
+      // languages it knows; the name is not used by tokenize.
+      orama: { language: "english", normalizationCache: new Map(), tokenize: tokenize },
+      // asQuery runs search, a function that starts an Orama search, with
+      // the query tokenized as a query: a name in it stands for itself and
+      // not also for its words, so "max_content_length" does not bring every
+      // page that says "content". Orama tokenizes the query before search
+      // returns.
+      asQuery: function (search) {
+        forQuery = true;
+        try {
+          return search();
+        } finally {
+          forQuery = false;
+        }
+      },
+      // words gives the first form of every word of text, in order, stop
+      // words included: the words a title and a query are compared by.
+      words: function (text) {
+        var out = [];
+        split(text || "", "parts").forEach(function (word) {
+          var f = forms(word);
+          if (f.length) out.push(f[0]);
+        });
+        return out;
+      },
+      // fold gives text in lower case without accents, its words separated by
+      // single spaces and not stemmed.
+      fold: function (text) {
+        var folded = foldCache.get(text);
+        if (folded === undefined) {
+          folded = split(text || "", "parts").map(foldAccents).join(" ");
+          foldCache.set(text, folded);
+        }
+        return folded;
+      }
+    };
   }
 
   // rankGroups re-scores page groups by how closely they match the query as
   // typed, then orders them. exactUrls holds the pages with every query word
   // as a whole word. The title tests use the query before stop words are
   // dropped, which is what finds a page titled "x is not a function".
-  function rankGroups(groups, exactUrls, query, stem) {
-    var words = stemWords(query, stem);
+  function rankGroups(groups, exactUrls, query, tokenizer) {
+    var words = tokenizer.words(query);
     var phrase = words.join(" ");
-    var typed = normalizeText(query);
+    var typed = tokenizer.fold(query);
     groups.forEach(function (g) {
       var factor = exactUrls[g.url] ? EXACT_BOOST : 1;
-      var titleStems = stemWords(g.page.title, stem);
-      if (phrase && (" " + titleStems.join(" ") + " ").indexOf(" " + phrase + " ") !== -1) {
+      var titleWords = tokenizer.words(g.page.title);
+      if (phrase && (" " + titleWords.join(" ") + " ").indexOf(" " + phrase + " ") !== -1) {
         factor *= TITLE_PHRASE_BOOST;
-      } else if (typed && (" " + normalizeText(g.page.title)).indexOf(" " + typed) !== -1) {
+      } else if (typed && (" " + tokenizer.fold(g.page.title)).indexOf(" " + typed) !== -1) {
         factor *= TITLE_PREFIX_BOOST;
       } else if (words.length > 1) {
-        var titleWords = {};
-        titleStems.forEach(function (w) { titleWords[w] = true; });
-        if (words.every(function (w) { return titleWords[w] === true; })) factor *= TITLE_TERMS_BOOST;
+        var inTitle = {};
+        titleWords.forEach(function (w) { inTitle[w] = true; });
+        if (words.every(function (w) { return inTitle[w] === true; })) factor *= TITLE_TERMS_BOOST;
       }
       g.score *= factor;
     });
@@ -538,61 +679,162 @@
     return groups;
   }
 
+  function passesFilters(doc, filters) {
+    if (filters && filters.version && doc.version !== filters.version) return false;
+    if (filters && filters.section && doc.section !== filters.section) return false;
+    return true;
+  }
+
+  function emptyGroup(url, page, order) {
+    return { url: url, page: page, pageMatched: false, sections: [], score: 0, best: 0, pageScore: 0, sum: 0, order: order };
+  }
+
   // titleMatches returns a group for each page whose title contains the query
   // as typed, shortest title first, leaving out the pages in seen. The search
   // engine drops stop words, so a query made only of them, such as "for of",
   // finds nothing there; the titles are the one place left to look.
-  function titleMatches(query, pages, filters, seen, stem) {
-    var phrase = stemWords(query, stem).join(" ");
+  function titleMatches(query, pages, filters, seen, tokenizer) {
+    var phrase = tokenizer.words(query).join(" ");
     if (!phrase) return [];
     var found = [];
     Object.keys(pages).forEach(function (url) {
       var d = pages[url];
-      if (seen[url]) return;
-      if (filters && filters.version && d.version !== filters.version) return;
-      if (filters && filters.section && d.section !== filters.section) return;
-      var title = stemWords(d.title, stem).join(" ");
+      if (seen[url] || !passesFilters(d, filters)) return;
+      var title = tokenizer.words(d.title).join(" ");
       if ((" " + title + " ").indexOf(" " + phrase + " ") === -1) return;
-      found.push({ url: url, page: d, pageMatched: true, sections: [], score: 0, best: 0, pageScore: 0, sum: 0, order: title.length });
+      var g = emptyGroup(url, d, title.length);
+      g.pageMatched = true;
+      found.push(g);
     });
     found.sort(function (a, b) { return (a.order - b.order) || (a.url < b.url ? -1 : 1); });
     return found;
   }
 
+  // infixMatches returns a group for each page that has the query inside a
+  // word of its title or of one of its headings, such as "leiste" in the
+  // German "Seitenleiste", leaving out the pages in seen. The search engine
+  // matches whole words and their beginnings only. Pages matched by their own
+  // title come first, shortest title first.
+  function infixMatches(query, index, filters, seen, tokenizer) {
+    var needle = tokenizer.fold(query);
+    var minLength = UNSPACED.test(needle) ? 2 : MIN_FUZZY_LENGTH;
+    if (Array.from(needle).length < minLength) return [];
+    var byUrl = {};
+    var found = [];
+    function groupFor(url) {
+      if (seen[url] || !index.pages[url]) return null;
+      if (!byUrl[url]) {
+        byUrl[url] = emptyGroup(url, index.pages[url], 1e9);
+        found.push(byUrl[url]);
+      }
+      return byUrl[url];
+    }
+    Object.keys(index.pages).forEach(function (url) {
+      var d = index.pages[url];
+      if (!passesFilters(d, filters)) return;
+      var title = tokenizer.fold(d.title);
+      if (title.indexOf(needle) === -1) return;
+      var g = groupFor(url);
+      if (g) { g.pageMatched = true; g.order = title.length; }
+    });
+    index.headings.forEach(function (d, i) {
+      if (!passesFilters(d, filters)) return;
+      if (tokenizer.fold(d.title).indexOf(needle) === -1) return;
+      var g = groupFor((d.url || "").split("#")[0]);
+      if (g) g.sections.push({ doc: d, score: 0, order: i });
+    });
+    found.sort(function (a, b) { return (a.order - b.order) || (a.url < b.url ? -1 : 1); });
+    return found.slice(0, MAX_INFIX);
+  }
+
+  // longWords reports whether the query has a word long enough to be matched
+  // with a typo.
+  function longWords(term) {
+    return term.trim().split(/\s+/).some(function (word) { return Array.from(word).length >= MIN_FUZZY_LENGTH; });
+  }
+
+  // swapVariants returns the query with two neighbouring letters of one word
+  // swapped, once for each pair, for the words long enough to be mistyped
+  // that way: "sidebra" gives "isdebra", "sdiebra" ... "sidebar".
+  function swapVariants(term) {
+    var words = term.trim().split(/\s+/);
+    var variants = [];
+    words.forEach(function (word, at) {
+      var letters = Array.from(word);
+      if (letters.length < MIN_FUZZY_LENGTH) return;
+      for (var i = 0; i < letters.length - 1 && variants.length < MAX_SWAPS; i++) {
+        if (letters[i] === letters[i + 1]) continue;
+        var swapped = letters.slice();
+        swapped[i] = letters[i + 1];
+        swapped[i + 1] = letters[i];
+        var copy = words.slice();
+        copy[at] = swapped.join("");
+        variants.push(copy.join(" "));
+      }
+    });
+    return variants;
+  }
+
   // searchPages runs a search and resolves to its page groups, best first.
-  // Two queries always run: a broad one (whole words and word beginnings,
-  // any query word), which gives the pages and their base scores, and a
-  // strict one (whole words, every query word), which says which pages
-  // rankGroups boosts. When the broad one finds few pages, two more sources
-  // are added after them: pages whose title contains the query as typed,
-  // then the pages of a typo-tolerant query, marked fuzzy.
-  function searchPages(orama, db, term, pages, stem, filters) {
-    function run(extra) {
-      return Promise.resolve(orama.search(db, buildSearchOpts(term, filters, extra))).then(function (res) {
-        return groupHits(res && res.hits ? res.hits : [], pages);
+  // index holds the page documents by URL (pages) and the heading documents
+  // (headings). Two queries always run: a broad one (whole words and word
+  // beginnings, any query word), which gives the pages and their base
+  // scores, and a strict one (whole words, every query word), which says
+  // which pages rankGroups boosts. Orama's "exact" option also requires the
+  // page text to hold the query words in the letter case of the query, at
+  // ASCII word boundaries: "cors" does not count on a page that only writes
+  // "CORS", and a word that starts or ends with an accented letter never
+  // counts. Those pages are still found; they miss this one boost. When the broad one finds few pages, more
+  // sources are added after them, in this order: pages whose title contains
+  // the query as typed, pages with the query inside a word of a title or a
+  // heading, pages that spell a name of the query as separate words, then,
+  // marked fuzzy, the pages of a query that allows one typo
+  // and of the query with two neighbouring letters swapped.
+  function searchPages(orama, db, term, index, tokenizer, filters) {
+    function run(text, extra) {
+      var started = tokenizer.asQuery(function () { return orama.search(db, buildSearchOpts(text, filters, extra)); });
+      return Promise.resolve(started).then(function (res) {
+        return groupHits(res && res.hits ? res.hits : [], index.pages);
       });
     }
     return Promise.all([
-      run({ tolerance: 0 }),
-      run({ exact: true, tolerance: 0, threshold: 0 })
+      run(term, { tolerance: 0 }),
+      run(term, { exact: true, tolerance: 0, threshold: 0 })
     ]).then(function (found) {
       var exactUrls = {};
       found[1].forEach(function (g) { exactUrls[g.url] = true; });
-      var groups = rankGroups(found[0], exactUrls, term, stem);
+      var groups = rankGroups(found[0], exactUrls, term, tokenizer);
       if (groups.length >= FUZZY_BELOW) return groups;
+
       var seen = {};
       groups.forEach(function (g) { seen[g.url] = true; });
-      titleMatches(term, pages, filters, seen, stem).forEach(function (g) {
-        seen[g.url] = true;
-        groups.push(g);
-      });
-      return run({ tolerance: 1 }).then(function (fuzzy) {
-        fuzzy.forEach(function (g) {
+      function add(more, fuzzy) {
+        more.forEach(function (g) {
           if (seen[g.url]) return;
-          g.fuzzy = true;
+          seen[g.url] = true;
+          if (fuzzy) g.fuzzy = true;
           groups.push(g);
         });
-        return groups;
+      }
+      add(titleMatches(term, index.pages, filters, seen, tokenizer), false);
+      add(infixMatches(term, index, filters, seen, tokenizer), false);
+      // A name written apart: "client-side" also finds "client side".
+      var apart = term.replace(/[_.\-]+/g, " ");
+      var more = apart === term ? Promise.resolve([]) : run(apart, { tolerance: 0, threshold: 0 });
+
+      return more.then(function (spelledApart) {
+        add(spelledApart, false);
+        if (!longWords(term)) return groups;
+        return run(term, { tolerance: 1 });
+      }).then(function (fuzzy) {
+        if (fuzzy === groups) return groups;
+        add(fuzzy, true);
+        if (groups.length >= FUZZY_BELOW) return groups;
+        var allWords = { tolerance: 0, threshold: 0 };
+        return Promise.all(swapVariants(term).map(function (variant) { return run(variant, allWords); })).then(function (lists) {
+          lists.forEach(function (list) { add(list, true); });
+          return groups;
+        });
       });
     });
   }
@@ -638,7 +880,7 @@
     showSpinner(results);
     loadIndex().then(function (ctx) {
       var filters = { version: searchVersion, section: activeSection };
-      return searchPages(ctx.orama, ctx.db, term, pageByUrl, ctx.stem, filters);
+      return searchPages(ctx.orama, ctx.db, term, ctx.index, ctx.tokenizer, filters);
     }).then(function (groups) {
       // A slower, older query must not replace the results of a newer one.
       if (term !== lastTerm) return;

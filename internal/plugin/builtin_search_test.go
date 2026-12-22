@@ -427,6 +427,16 @@ func TestSearch_StemmersCopiedPerLanguageLane(t *testing.T) {
 				PageI18n:     engine.PageI18n{Lang: "pt-BR"},
 			},
 			{
+				PageIdentity: engine.PageIdentity{Title: "Bokmal", RelPermalink: "/nb/side/", Permalink: "/nb/side/"},
+				PageContent:  engine.PageContent{Content: template.HTML("<p>hei</p>")},
+				PageI18n:     engine.PageI18n{Lang: "nb"},
+			},
+			{
+				PageIdentity: engine.PageIdentity{Title: "Ukrainian", RelPermalink: "/uk/page/", Permalink: "/uk/page/"},
+				PageContent:  engine.PageContent{Content: template.HTML("<p>pryvit</p>")},
+				PageI18n:     engine.PageI18n{Lang: "uk"},
+			},
+			{
 				PageIdentity: engine.PageIdentity{Title: "Klingon", RelPermalink: "/tlh/page/", Permalink: "/tlh/page/"},
 				PageContent:  engine.PageContent{Content: template.HTML("<p>qapla</p>")},
 				PageI18n:     engine.PageI18n{Lang: "tlh"},
@@ -439,14 +449,15 @@ func TestSearch_StemmersCopiedPerLanguageLane(t *testing.T) {
 		t.Fatalf("searchBuildDone: %v", err)
 	}
 
-	// Lanes en and pt-BR have vendored stemmers (en.js, pt.js via base
-	// subtag); tlh has none and must not fail the build.
-	for _, rel := range []string{"assets/vendor/orama/stemmers/en.js", "assets/vendor/orama/stemmers/pt.js"} {
+	// Lanes en, pt-BR, nb and uk have vendored stemmers (en.js, pt.js via
+	// base subtag, no.js for Bokmal, uk.js); tlh has none and must not fail
+	// the build.
+	for _, rel := range []string{"assets/vendor/orama/stemmers/en.js", "assets/vendor/orama/stemmers/pt.js", "assets/vendor/orama/stemmers/no.js", "assets/vendor/orama/stemmers/uk.js"} {
 		if _, err := readTestFile(outDir, rel); err != nil {
 			t.Errorf("missing %s: %v", rel, err)
 		}
 	}
-	for _, rel := range []string{"assets/vendor/orama/stemmers/fr.js", "assets/vendor/orama/stemmers/tlh.js"} {
+	for _, rel := range []string{"assets/vendor/orama/stemmers/fr.js", "assets/vendor/orama/stemmers/tlh.js", "assets/vendor/orama/stemmers/nb.js"} {
 		if _, err := readTestFile(outDir, rel); err == nil {
 			t.Errorf("%s must not be copied (language not in any lane)", rel)
 		}

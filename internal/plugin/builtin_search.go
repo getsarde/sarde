@@ -433,13 +433,17 @@ func writeSearchAssets(ctx *BuildDoneContext, byLang map[string][]searchDocument
 	return nil
 }
 
-// searchLangBase normalizes a site language code to its base subtag
-// ("pt-BR" and "pt_br" both map to "pt"), matching the client's stemmer
-// module lookup.
+// searchLangBase gives the name of the stemmer module of a site language:
+// its base subtag ("pt-BR" and "pt_br" both map to "pt"), with Bokmal ("nb")
+// and Nynorsk ("nn") mapped to the Norwegian module. The client's stemmer
+// module lookup in static-search.js does the same.
 func searchLangBase(lang string) string {
 	lang = strings.ToLower(lang)
 	if i := strings.IndexAny(lang, "-_"); i >= 0 {
 		lang = lang[:i]
+	}
+	if lang == "nb" || lang == "nn" {
+		return "no"
 	}
 	return lang
 }

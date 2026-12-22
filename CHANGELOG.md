@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Search in Chinese, Japanese, Thai and other languages written without spaces:** a query found nothing in these languages, because search split text at spaces. It now splits it into words with the browser's `Intl.Segmenter`. See [Search](/guides/search/#language-support).
+- **Word forms in 14 more languages:** search matches the forms of a word (plural, conjugated) in Armenian, Bulgarian, Greek, Hindi, Hungarian, Indonesian, Irish, Lithuanian, Nepali, Romanian, Sanskrit, Serbian, Tamil and Ukrainian, as it does in the 14 languages it already covered. Bokmål (`nb`) and Nynorsk (`nn`) sites use the Norwegian rules; they had none.
+- **Search finds names by their parts:** a name such as `max_content_length`, `box-shadow` or `astro.config.mjs` was one word, found only from its beginning. Searching `content` or `shadow` now finds it too. Searching the whole name still lists only the pages that contain it.
+
 ### Changed
 
 - **Search results are grouped by page and link to the section that matches:** the index held a page's text in one entry, so a match in the body opened the top of the page. The text is now divided at the headings. The search modal lists each matching page once, with up to three matching sections beneath it and a row that reveals the rest; a section opens at its heading and shows a snippet from that section. Pages are ordered by all of their matches together, so the page about a topic comes before a page that mentions it in one heading. The results count is the number of pages. The header rows that grouped results by collection are gone, and with them the `search.group_other` string; the collection filter chips stay. Full-search mode lists one row per page and previews its matching sections. A new string, `search.more_sections`, labels the row that reveals more sections. See [Search](/guides/search/#opening-search).
@@ -15,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Search finds accented words typed without accents:** in French, Spanish and Portuguese, `securite`, `informacion` and `configuracao` found nothing, although `resume` found "Résumé". Words with endings such as `-ité`, `-ción` and `-ção` matched only when typed with the accent. Letters that have no plain form in Unicode also match now: `lodz` finds "Łódź".
+- **Search finds a word inside a longer word of a title:** `leiste` finds a page or section titled "Seitenleiste". This covers titles and headings when fewer than five pages match; a word inside a longer word of the body text is still not found.
+- **Search finds a word typed with two letters swapped:** `sidebra` finds "Sidebar". Like other misspellings, it applies to words of four or more letters when fewer than five pages match. A query of two or three letters no longer matches words that differ by a letter.
 - **Search finds text inside asides, tabs, details and other blocks:** the search index left out the text of every extension that renders its own block, including asides, tabs, details, steps, cards, columns and timelines. Their text is indexed with the rest of the page. Mermaid diagram sources are still left out.
 - **Search finds code:** the documentation said the text of code blocks was searchable, but the index left code blocks out. Code and code block titles are now indexed. A new search plugin option, `index_code: false`, leaves them out. A query made only of punctuation, such as `??`, still returns nothing. See [Search](/plugins/search/#configuration).
 - **Search finds text that comes after code blocks:** the search index took a page's text from the first 15,000 bytes of its HTML (three times `max_content_length`). A code block is mostly markup, so on a page with several code blocks the text after the first few was missing from search. The index now holds the page's text up to `max_content_length` characters, however much markup surrounds it. See [Search](/plugins/search/#configuration).
