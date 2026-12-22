@@ -2,10 +2,15 @@ fields:
   max_content_length:
     type: number
     label: "Max Content Length"
-    hint: "Characters of body text indexed per page"
-    default: 5000
+    hint: "Characters of text indexed per page, across all of its sections"
+    default: 50000
     min: 100
     max: 100000
+  index_code:
+    type: toggle
+    label: "Index Code Blocks"
+    hint: "Make the text of code blocks searchable"
+    default: true
   exclude:
     type: list
     label: "Excluded Paths"

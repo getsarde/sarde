@@ -7,8 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Search results link to the section that matches:** the index held a page's text in one entry, so a match in the body opened the top of the page. The text is now divided at the headings, and a result opens the heading whose section contains the match, with a snippet from that section. See [Search](/plugins/search/#search-index-structure).
+- **`max_content_length` defaults to 50,000:** the search index kept the first 5,000 characters of a page's text, so the end of a long page was not searchable. The limit still applies to the whole page, across its sections. The index file is larger: with the two fixes below, the index of the Sarde documentation grew from 0.9 MB to 1.2 MB, about 290 KB compressed. To reduce it, lower `max_content_length` or set `index_code: false`. See [Search](/guides/search/#index-size-and-excluded-urls).
+
 ### Fixed
 
+- **Search finds text inside asides, tabs, details and other blocks:** the search index left out the text of every extension that renders its own block, including asides, tabs, details, steps, cards, columns and timelines. Their text is indexed with the rest of the page. Mermaid diagram sources are still left out.
+- **Search finds code:** the documentation said the text of code blocks was searchable, but the index left code blocks out. Code and code block titles are now indexed. A new search plugin option, `index_code: false`, leaves them out. A query made only of punctuation, such as `??`, still returns nothing. See [Search](/plugins/search/#configuration).
 - **Search finds text that comes after code blocks:** the search index took a page's text from the first 15,000 bytes of its HTML (three times `max_content_length`). A code block is mostly markup, so on a page with several code blocks the text after the first few was missing from search. The index now holds the page's text up to `max_content_length` characters, however much markup surrounds it. See [Search](/plugins/search/#configuration).
 
 ## [1.9.0] - 2026-11-26

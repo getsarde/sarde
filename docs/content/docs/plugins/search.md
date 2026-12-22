@@ -13,7 +13,7 @@ During the build, the plugin extracts searchable content from every non-draft pa
 
 ## Search index structure
 
-Each page produces one primary document plus one document per heading. This enables both page-level and section-level search results.
+Each page produces one page document plus one document per heading. The page's text is divided between them at the headings, so a result links to the section that contains the match.
 
 ### Page document fields
 
@@ -22,7 +22,7 @@ Each page produces one primary document plus one document per heading. This enab
 | `title` | Page title |
 | `url` | Page URL |
 | `description` | Page description |
-| `content` | HTML-stripped page content, truncated to `max_content_length` |
+| `content` | Text of the page before its first heading. On a page without headings, all of the page's text |
 | `section` | Collection name |
 | `tags` | Page tags |
 | `version` | Page version ID (if versioned) |
@@ -30,7 +30,7 @@ Each page produces one primary document plus one document per heading. This enab
 
 ### Heading documents
 
-Each heading on the page generates an additional document with the heading text as `title` and the anchor URL (`page-url#heading-id`) as `url`. Heading documents include the breadcrumb extended with the page title (e.g., "Docs > Guides > Writing Content"). On a section's `_index.md` page the breadcrumb already ends with the page title, so the title is not repeated.
+Each heading on the page generates an additional document with the heading text as `title` and the anchor URL (`page-url#heading-id`) as `url`. Its `content` is the text of that section, from the heading up to the next heading. Heading documents include the breadcrumb extended with the page title (e.g., "Docs > Guides > Writing Content"). On a section's `_index.md` page the breadcrumb already ends with the page title, so the title is not repeated.
 
 ## Output files
 
@@ -48,7 +48,8 @@ Each heading on the page generates an additional document with the heading text 
 plugins:
   config:
     search:
-      max_content_length: 5000
+      max_content_length: 50000
+      index_code: true
       exclude:
         - /admin/*
         - /drafts/*
@@ -56,7 +57,8 @@ plugins:
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `max_content_length` | int | `5000` | Maximum characters of page text stored in the index, counted after the HTML is stripped. Text past the limit is not searchable. Higher values increase index size. |
+| `max_content_length` | int | `50000` | Maximum characters of text stored in the index for one page, counted after the HTML is stripped and shared by the page's sections in order. Text past the limit is not searchable. Lower values reduce index size. |
+| `index_code` | bool | `true` | Index the text of code blocks. Set to `false` to leave code blocks out and reduce index size. Inline code in a sentence is always indexed. |
 | `exclude` | string[] | `[]` | URL glob patterns for pages to exclude from the index. |
 
 Individual pages can opt out with `pagefind: false` in their frontmatter, and a section can opt out all of its descendants via `cascade: { pagefind: false }` in its `_index.md`. See [Search](/guides/search/#excluding-individual-pages) and the [frontmatter reference](/reference/frontmatter/).
@@ -116,7 +118,11 @@ When a collection uses versioning, each page carries a `version` field in its se
 
 ## Content extraction
 
-Page content is extracted by parsing the rendered HTML and collecting its visible text with whitespace collapsed. Regions that render as UI rather than prose are skipped: `script`, `style`, and `svg` elements, Mermaid diagram sources, raw math (KaTeX) sources, and code block line-number gutters. Code text itself stays searchable. HTML entities are decoded, so searching for `R&D` matches pages containing `R&amp;D` markup. The text is extracted from the whole page, then truncated to `max_content_length`. Truncation is rune-safe (it never splits a multi-byte UTF-8 character).
+Page content is extracted by parsing the rendered HTML and collecting its visible text with whitespace collapsed. The text inside extensions such as asides, tabs, details, steps and cards is indexed with the rest of the page. Regions that render as UI rather than content are skipped: `script`, `style`, `svg` and `button` elements, Mermaid diagram sources, raw math (KaTeX) sources, and the language label and line numbers of code blocks. The code itself and a code block's title stay searchable unless `index_code` is `false`. HTML entities are decoded, so searching for `R&D` matches pages containing `R&amp;D` markup.
+
+A query made only of punctuation, such as `??` or `=>`, returns no results, because the search engine splits text into words and drops punctuation. Search for a word instead, such as `isset`.
+
+The text is extracted from the whole page, divided at the headings, then truncated to `max_content_length` in page order. Truncation is rune-safe (it never splits a multi-byte UTF-8 character).
 
 ## Incremental rebuild caching
 

@@ -26,7 +26,7 @@ func TestExtractSearchText(t *testing.T) {
 			"Title Some bold text.",
 		},
 		{
-			"mermaid excluded via not-content",
+			"mermaid source excluded",
 			`<div class="sarde-mermaid not-content" role="img" aria-label="Mermaid diagram">graph TD; A--&gt;B;</div><p>Real prose.</p>`,
 			"Real prose.",
 		},
@@ -55,11 +55,129 @@ func TestExtractSearchText(t *testing.T) {
 			"<p>R&amp;D &lt;tags&gt;</p>",
 			"R&D <tags>",
 		},
+		{
+			"aside text kept, though not-content",
+			`<aside class="sarde-aside sarde-aside-note not-content"><p class="sarde-aside-title">Note</p><p>Null is a type.</p></aside>`,
+			"Note Null is a type.",
+		},
+		{
+			"details text kept",
+			`<details class="sarde-details not-content"><summary>Answer</summary><p>It prints 0.</p></details>`,
+			"Answer It prints 0.",
+		},
+		{
+			"tabs and cards kept",
+			`<div class="sarde-tabs not-content"><div role="tablist"><button>Linux</button></div><div role="tabpanel"><p>Use apt.</p></div></div><div class="sarde-card not-content"><p>Card prose.</p></div>`,
+			"Use apt. Card prose.",
+		},
+		{
+			"inline elements add no space",
+			`<p>The <strong>null coalescing operator</strong>, written <code>??</code>.</p><p>Next<br>line</p>`,
+			"The null coalescing operator, written ??. Next line",
+		},
+		{
+			"kazari block: controls and language label dropped, filename and code kept",
+			kazariBlockFixture,
+			`fallback.php $label = $rating ?? 'none'; echo "$label\n";`,
+		},
 	}
 	for _, tt := range tests {
 		if got := ExtractSearchText(tt.input); got != tt.want {
 			t.Errorf("%s: ExtractSearchText(%q) = %q, want %q", tt.name, tt.input, got, tt.want)
 		}
+	}
+}
+
+// kazariBlockFixture is a code block as Kazari renders it: wrapper, frame,
+// toolbar with language label, filename and buttons, then one div per line
+// with one span per token.
+const kazariBlockFixture = `<div class="kazari-block not-content" data-lines="2">` +
+	`<figure class="frame has-title" data-lang="php"><div class="kz-toolbar"><div class="kz-toolbar-left">` +
+	`<span class="kz-lang">PHP</span><span class="kz-file-icon" data-ext="php"></span><span class="kz-title">fallback.php</span></div>` +
+	`<div class="kz-toolbar-right"><button class="kz-copy-btn" aria-label="Copy"><svg><title>Copy</title></svg>Copy</button>` +
+	`<span class="kz-sr-announce" aria-live="polite"></span></div></div>` +
+	`<pre data-language="php"><code>` +
+	`<div class="kz-line"><span class="kz-gutter"><span class="kz-ln">1</span></span><div class="kz-code"><span>$</span><span>label</span><span> </span><span>=</span><span> </span><span>$</span><span>rating</span><span> </span><span>??</span><span> </span><span>&#39;</span><span>none</span><span>&#39;</span><span>;</span></div></div>` +
+	`<div class="kz-line"><span class="kz-gutter"><span class="kz-ln">2</span></span><div class="kz-code"><span>echo</span><span> </span><span>&#34;</span><span>$</span><span>label</span><span>\n</span><span>&#34;</span><span>;</span></div></div>` +
+	`</code></pre></figure></div>`
+
+func TestExtractSearchSections(t *testing.T) {
+	body := `<p>Intro text.</p>` +
+		`<h2 id="first">First <code>??</code></h2><p>First body.</p>` +
+		`<h3>No ID</h3><p>Still first.</p>` +
+		`<h3 id="unknown">Unknown</h3><p>Also first.</p>` +
+		`<h2 id="second">Second</h2>` + kazariBlockFixture + `<p>Run <code>isset</code> here.</p>` +
+		`<h2 id="first">Again</h2><p>Stays in second.</p>`
+	ids := map[string]bool{"first": true, "second": true, "absent": true}
+
+	intro, sections := ExtractSearchSections(body, ids, SearchTextOptions{IndexCode: true})
+	if intro != "Intro text." {
+		t.Errorf("intro = %q", intro)
+	}
+	if got, want := sections["first"], "First body. No ID Still first. Unknown Also first."; got != want {
+		t.Errorf("first = %q, want %q", got, want)
+	}
+	if got, want := sections["second"], `fallback.php $label = $rating ?? 'none'; echo "$label\n"; Run isset here. Again Stays in second.`; got != want {
+		t.Errorf("second = %q, want %q", got, want)
+	}
+	if _, ok := sections["absent"]; ok || len(sections) != 2 {
+		t.Errorf("sections = %v, want first and second only", sections)
+	}
+
+	// index_code off drops the block and keeps inline code.
+	_, sections = ExtractSearchSections(body, ids, SearchTextOptions{})
+	if got, want := sections["second"], "Run isset here. Again Stays in second."; got != want {
+		t.Errorf("second without code = %q, want %q", got, want)
+	}
+
+	// No heading IDs: everything is intro.
+	intro, sections = ExtractSearchSections(`<p>A</p><h2 id="x">X</h2><p>B</p>`, nil, SearchTextOptions{IndexCode: true})
+	if intro != "A X B" || sections != nil {
+		t.Errorf("no IDs: intro = %q, sections = %v", intro, sections)
+	}
+}
+
+func TestBuildSearchDocs_SplitsContentByHeading(t *testing.T) {
+	page := &engine.Page{
+		PageIdentity: engine.PageIdentity{Title: "Null"},
+		PageContent: engine.PageContent{
+			Content: template.HTML(`<p>Intro.</p><h2 id="a">A</h2><p>Alpha text.</p><h2 id="b">B</h2><p>Beta text.</p><h2 id="c">C</h2><p>Gamma.</p>`),
+			Headings: []engine.Heading{
+				{Level: 2, ID: "a", Text: "A"},
+				{Level: 2, ID: "b", Text: "B"},
+				{Level: 2, ID: "c", Text: "C"},
+			},
+		},
+	}
+
+	docs := buildSearchDocs(page, "/null/", 50000, SearchTextOptions{IndexCode: true})
+	want := []string{"Intro.", "Alpha text.", "Beta text.", "Gamma."}
+	if len(docs) != len(want) {
+		t.Fatalf("got %d docs, want %d", len(docs), len(want))
+	}
+	for i, w := range want {
+		if docs[i].Content != w {
+			t.Errorf("docs[%d] (%s) content = %q, want %q", i, docs[i].URL, docs[i].Content, w)
+		}
+	}
+	if docs[2].URL != "/null/#b" || docs[2].Title != "B" || docs[2].Kind != "heading" {
+		t.Errorf("docs[2] = %+v", docs[2])
+	}
+
+	// The limit is one budget for the page, spent in document order.
+	docs = buildSearchDocs(page, "/null/", 20, SearchTextOptions{IndexCode: true})
+	want = []string{"Intro.", "Alpha text.", "Bet", ""}
+	for i, w := range want {
+		if docs[i].Content != w {
+			t.Errorf("budget: docs[%d] content = %q, want %q", i, docs[i].Content, w)
+		}
+	}
+
+	// A page without headings keeps all its text in the page document.
+	plain := &engine.Page{PageContent: engine.PageContent{Content: template.HTML(`<p>One.</p><h2>Two</h2><p>Three.</p>`)}}
+	docs = buildSearchDocs(plain, "/plain/", 50000, SearchTextOptions{IndexCode: true})
+	if len(docs) != 1 || docs[0].Content != "One. Two Three." {
+		t.Errorf("plain page docs = %+v", docs)
 	}
 }
 
@@ -680,7 +798,8 @@ func TestSearch_IndexesTextAfterHeavyMarkup(t *testing.T) {
 	outDir := t.TempDir()
 	var warnings []engine.ValidationWarning
 
-	// Well over max_content_length*3 bytes of skipped markup before the prose.
+	// Well over max_content_length*3 bytes of skipped markup before the prose
+	// (index_code is off, so the block adds no text).
 	block := `<div class="kazari-block not-content"><figure class="frame">` +
 		strings.Repeat(`<div class="kz-line"><span style="color:#24292e">$x</span></div>`, 200) +
 		`</figure></div>`
@@ -695,7 +814,7 @@ func TestSearch_IndexesTextAfterHeavyMarkup(t *testing.T) {
 	}
 	ctx.SetWarnings(&warnings)
 
-	cfg := map[string]any{"max_content_length": 100}
+	cfg := map[string]any{"max_content_length": 100, "index_code": false}
 	if len(body) <= 100*3 {
 		t.Fatalf("fixture too small: %d bytes", len(body))
 	}
@@ -930,7 +1049,7 @@ func TestBuildSearchDocs_HeadingBreadcrumbs(t *testing.T) {
 			PageContent:       engine.PageContent{Headings: []engine.Heading{{Level: 2, ID: "overview", Text: "Overview"}}},
 			PageRelationships: engine.PageRelationships{Collection: tt.col, Section: tt.section},
 		}
-		docs := buildSearchDocs(page, "/page/", 5000)
+		docs := buildSearchDocs(page, "/page/", 5000, SearchTextOptions{IndexCode: true})
 		if len(docs) != 2 {
 			t.Fatalf("%s: expected page + heading docs, got %d", tt.name, len(docs))
 		}

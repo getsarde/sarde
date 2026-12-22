@@ -138,7 +138,8 @@ type searchDocument struct {
 }
 
 func searchBuildDone(ctx *BuildDoneContext, cfg map[string]any, cache *searchDocCache) error {
-	maxLen := cfgutil.Int(cfg, "max_content_length", 5000)
+	maxLen := cfgutil.Int(cfg, "max_content_length", 50000)
+	textOpts := SearchTextOptions{IndexCode: cfgutil.Bool(cfg, "index_code", true)}
 	excludePatterns := cfgutil.StringSlice(cfg, "exclude")
 
 	cache.mu.Lock()
@@ -189,7 +190,7 @@ func searchBuildDone(ctx *BuildDoneContext, cfg map[string]any, cache *searchDoc
 			}
 		}
 		if pageDocs == nil {
-			pageDocs = buildSearchDocs(page, url, maxLen)
+			pageDocs = buildSearchDocs(page, url, maxLen, textOpts)
 		}
 		if page.ContentDigest != "" {
 			next[url] = searchCacheEntry{digest: page.ContentDigest, docs: pageDocs}
@@ -246,14 +247,31 @@ func searchBuildDone(ctx *BuildDoneContext, cfg map[string]any, cache *searchDoc
 }
 
 // buildSearchDocs extracts the searchable documents for one page: the page
-// document itself followed by one document per heading. Heading documents
-// are deduplicated within the page; cross-page dedup happens at the call
-// site against the global seen set.
-func buildSearchDocs(page *engine.Page, url string, maxLen int) []searchDocument {
-	// The cap applies to the extracted text, never to the HTML: a code block
-	// is tens of kilobytes of markup for no searchable text, so cutting the
-	// HTML first drops the prose that follows it.
-	content := TruncateRuneSafe(ExtractSearchText(string(page.Content)), maxLen)
+// document itself followed by one document per heading. The page's text is
+// split at its headings: the page document holds the text before the first
+// heading and each heading document holds its own section, so a match links
+// to the section it is in. Heading documents are deduplicated within the
+// page; cross-page dedup happens at the call site against the global seen
+// set.
+//
+// maxLen caps the text of the whole page, spent in document order: sections
+// past it keep their title and lose their content. The cap applies to the
+// extracted text, never to the HTML: a code block is tens of kilobytes of
+// markup for little text, so cutting the HTML first drops what follows it.
+func buildSearchDocs(page *engine.Page, url string, maxLen int, opts SearchTextOptions) []searchDocument {
+	headingIDs := make(map[string]bool, len(page.Headings))
+	for _, h := range page.Headings {
+		headingIDs[h.ID] = true
+	}
+	intro, sections := ExtractSearchSections(string(page.Content), headingIDs, opts)
+
+	budget := maxLen
+	take := func(text string) string {
+		text = TruncateRuneSafe(text, budget)
+		budget -= len(text)
+		return text
+	}
+	content := take(intro)
 
 	section := ""
 	if page.Collection != nil {
@@ -289,6 +307,7 @@ func buildSearchDocs(page *engine.Page, url string, maxLen int) []searchDocument
 			ID:         hURL,
 			Title:      h.Text,
 			URL:        hURL,
+			Content:    take(sections[h.ID]),
 			Section:    section,
 			Breadcrumb: headingCrumb,
 			Kind:       "heading",

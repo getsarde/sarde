@@ -90,13 +90,14 @@ Keys ending in `_one` and `_other` are plural forms picked from the page languag
 
 ### Index size and excluded URLs
 
-Limit how many characters of each page are indexed, or keep URL patterns out of the index, in the search plugin config:
+Sarde indexes up to 50,000 characters of text per page, code blocks included. To reduce the index size, lower the limit, leave code blocks out, or keep URL patterns out of the index, in the search plugin config:
 
 ```yaml title="sarde.yaml"
 plugins:
   config:
     search:
-      max_content_length: 5000
+      max_content_length: 20000
+      index_code: false
       exclude:
         - "/internal/*"
         - "/drafts/*"
