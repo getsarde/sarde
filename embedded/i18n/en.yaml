@@ -97,7 +97,8 @@ search:
   matches_in_page_other: "{count} matches in this page"
   matching_sections: "Matching sections"
   no_preview: "No preview available"
-  group_other: "Other"
+  more_sections_one: "Show {count} more section"
+  more_sections_other: "Show {count} more sections"
   loading: "Loading results"
 
 theme:

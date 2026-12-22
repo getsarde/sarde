@@ -28,8 +28,8 @@ var searchStringKeys = []string{
 	"try_all_sections", "results_count_one", "results_count_other",
 	"full_search", "switch_full_search", "simple_search", "switch_simple_search",
 	"fuzzy_match", "preview", "open_page", "matches_in_page_one",
-	"matches_in_page_other", "matching_sections", "no_preview", "group_other",
-	"loading",
+	"matches_in_page_other", "matching_sections", "no_preview",
+	"more_sections_one", "more_sections_other", "loading",
 }
 
 // searchPluralKeys are the plural strings (minus "search." and the form).
@@ -38,7 +38,7 @@ var searchStringKeys = []string{
 // language defines them, since only some languages use them. The runtime
 // picks the form with Intl.PluralRules and falls back to `_other`.
 var (
-	searchPluralKeys       = []string{"results_count", "matches_in_page"}
+	searchPluralKeys       = []string{"results_count", "matches_in_page", "more_sections"}
 	searchExtraPluralForms = []string{"zero", "two", "few", "many"}
 )
 

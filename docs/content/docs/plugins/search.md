@@ -13,7 +13,7 @@ During the build, the plugin extracts searchable content from every non-draft pa
 
 ## Search index structure
 
-Each page produces one page document plus one document per heading. The page's text is divided between them at the headings, so a result links to the section that contains the match.
+Each page produces one page document plus one document per heading. The page's text is divided between them at the headings, so a result links to the section that contains the match. The search modal groups the documents of one page: it lists the page once, with its matching sections beneath it, and orders pages by the combined score of their documents.
 
 ### Page document fields
 
@@ -103,10 +103,11 @@ The modal's server-rendered labels and its runtime strings all resolve through t
 | `search.matches_in_page_other` | {count} matches in this page | Preview match count, plural |
 | `search.matching_sections` | Matching sections | Preview heading list label |
 | `search.no_preview` | No preview available | Preview empty state |
-| `search.group_other` | Other | Group header for pages without a collection |
+| `search.more_sections_one` | Show {count} more section | Row that reveals a page's remaining matching sections, singular |
+| `search.more_sections_other` | Show {count} more sections | Row that reveals a page's remaining matching sections, plural |
 | `search.loading` | Loading results | Accessible label on the loading spinner |
 
-Plural keys are selected with the page language's plural rules. Besides `_one` and `_other`, `search.results_count` and `search.matches_in_page` accept the `_zero`, `_two`, `_few` and `_many` forms for languages that use them, for example `search.results_count_few` in `i18n/ar.yaml`. A form is used only on pages in the language that defines it; a category with no string falls back to `_other`. The server-rendered keys (`search.results`, `search.no_results`, `search.close`, `search.tip_typos`, `search.tip_keywords`, `search.kbd_navigate`, `search.kbd_select`, `search.kbd_close`) are listed with the other UI strings in the [internationalization guide](/guides/internationalization/).
+Plural keys are selected with the page language's plural rules. Besides `_one` and `_other`, `search.results_count`, `search.matches_in_page` and `search.more_sections` accept the `_zero`, `_two`, `_few` and `_many` forms for languages that use them, for example `search.results_count_few` in `i18n/ar.yaml`. A form is used only on pages in the language that defines it; a category with no string falls back to `_other`. The server-rendered keys (`search.results`, `search.no_results`, `search.close`, `search.tip_typos`, `search.tip_keywords`, `search.kbd_navigate`, `search.kbd_select`, `search.kbd_close`) are listed with the other UI strings in the [internationalization guide](/guides/internationalization/).
 
 ## Multi-language support
 

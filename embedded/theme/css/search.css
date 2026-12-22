@@ -133,17 +133,6 @@
 	  list-style: none;
 	}
 
-	/* Section group header */
-	.sarde-search-group-header {
-	  padding: 0.5rem 1rem; font-size: 0.6875rem; font-weight: 600;
-	  text-transform: uppercase; letter-spacing: 0.05em; color: var(--sd-text-muted);
-	  display: flex; align-items: center; gap: 0.5rem;
-	  position: sticky; top: 0; background: var(--sd-bg); z-index: 1;
-	  list-style: none;
-	}
-	.sarde-search-group-icon { display: flex; align-items: center; }
-	.sarde-search-group-icon svg { width: 14px; height: 14px; }
-
 	.sarde-search-result {
 	  display: flex; align-items: flex-start; gap: 0.75rem;
 	  padding: 0.75rem 1rem; border-radius: 0.5rem;
@@ -152,6 +141,30 @@
 	}
 	.sarde-search-result:hover, .sarde-search-result.is-selected {
 	  background: var(--sd-bg-surface);
+	}
+
+	/* A page's matching sections sit under its row, behind a guide line that
+	   runs down from the page icon. The "Show N more sections" row ends the
+	   group and takes the same indent. */
+	.sarde-search-result.is-section,
+	.sarde-search-result.is-more {
+	  margin-inline-start: 1.5rem;
+	  padding-block: 0.375rem;
+	  border-inline-start: 1px solid var(--sd-border);
+	  border-start-start-radius: 0;
+	  border-end-start-radius: 0;
+	}
+	.sarde-search-result.is-section .sarde-search-result-icon svg { width: 14px; height: 14px; }
+	.sarde-search-result.is-section .sarde-search-result-title { font-size: 0.875rem; font-weight: 500; }
+	.sarde-search-result.is-more {
+	  width: calc(100% - 1.5rem);
+	  background: none; border-block: 0; border-inline-end: 0;
+	  font: inherit; font-size: 0.8125rem; color: var(--sd-text-muted);
+	  text-align: start; cursor: pointer;
+	  padding-inline-start: 2.625rem;
+	}
+	.sarde-search-result.is-more:hover, .sarde-search-result.is-more.is-selected {
+	  background: var(--sd-bg-surface); color: var(--sd-text);
 	}
 
 	/* Result icons */
@@ -380,6 +393,11 @@
 	}
 	.sarde-search-preview-heading:hover { background: var(--sd-bg-surface); }
 	.sarde-search-preview-heading svg { width: 14px; height: 14px; color: var(--sd-text-muted); flex-shrink: 0; }
+	/* Snippets of a matching section sit under its heading link. */
+	.sarde-search-preview-headings .sarde-search-preview-snippet,
+	.sarde-search-preview-headings .sarde-search-preview-snippet-sep {
+	  margin-inline-start: 1.75rem;
+	}
 	.sarde-search-preview-snippets {
 	  display: flex; flex-direction: column; gap: 0.25rem;
 	}
@@ -521,9 +539,10 @@
 			box-shadow: 0 20px 60px rgba(0,0,0,0.6);
 		}
 		#sarde-search-input { color: var(--sd-text); }
-		.sarde-search-group-header { background: var(--sd-bg-surface, #1e1e2e); }
 		.sarde-search-result:hover,
-		.sarde-search-result.is-selected { background: var(--sd-hover); }
+		.sarde-search-result.is-selected,
+		.sarde-search-result.is-more:hover,
+		.sarde-search-result.is-more.is-selected { background: var(--sd-hover); }
 		.sarde-search-result-title mark,
 		.sarde-search-result-breadcrumb mark,
 		.sarde-search-result-excerpt mark { background: oklch(0.45 0.10 67); color: oklch(0.97 0.07 102); }

@@ -16,14 +16,19 @@
   var dbPromise = null;
   var _base = ((window.__SARDE__ && window.__SARDE__.basePath) || "/").replace(/\/$/, "");
   var selectedIndex = -1;
-  var currentHits = [];
-  var currentTotal = 0;
-  var currentOffset = 0;
-  var isLoading = false;
+  // One group per page that matched, best page first (see groupHits), and
+  // how many of them are in the list so far.
+  var currentGroups = [];
+  var renderedGroups = 0;
+  var pageByUrl = {};
+  // The group and document behind each result row.
+  var rowData = new WeakMap();
   var activeSection = "";
   var availableSections = [];
   var filtersRendered = false;
-  var PAGE_SIZE = 30;
+  var HIT_LIMIT = 1000;
+  var GROUPS_PER_BATCH = 20;
+  var SECTIONS_SHOWN = 3;
   var RECENT_KEY = "sarde-recent-searches:" + ((window.__SARDE__ && window.__SARDE__.siteId) || "default");
   var MAX_RECENTS = 5;
   var isFullMode = false;
@@ -59,7 +64,8 @@
     matches_in_page_other: "{count} matches in this page",
     matching_sections: "Matching sections",
     no_preview: "No preview available",
-    group_other: "Other",
+    more_sections_one: "Show {count} more section",
+    more_sections_other: "Show {count} more sections",
     loading: "Loading results"
   };
 
@@ -118,7 +124,6 @@
   var HISTORY_ICON = '<svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9a9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5m4-1v5l4 2"/></g></svg>';
   var PAGE_ICON = '<svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/></g></svg>';
   var HASH_ICON = '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 9h16M4 15h16M10 3L8 21m8-18l-2 18"/></svg>';
-  var FOLDER_ICON = '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>';
   var ARROW_ICON = '<svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 18l6-6l-6-6"/></svg>';
   var CHEVRON_SEP = '<svg class="sarde-breadcrumb-sep" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 18l6-6l-6-6"/></svg>';
   var COLUMNS_ICON = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="18" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="3" width="7" height="18" rx="1" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
@@ -218,7 +223,11 @@
       orama.insertMultiple(db, docs);
 
       var sectionSet = {};
-      docs.forEach(function (d) { if (d.section) sectionSet[d.section] = true; });
+      pageByUrl = {};
+      docs.forEach(function (d) {
+        if (d.section) sectionSet[d.section] = true;
+        if (d.kind !== "heading") pageByUrl[d.url] = d;
+      });
       availableSections = Object.keys(sectionSet).sort();
       renderFilterChips();
 
@@ -291,10 +300,8 @@
     hideEmpty();
     if (initial) initial.hidden = false;
     selectedIndex = -1;
-    currentHits = [];
-    currentTotal = 0;
-    currentOffset = 0;
-    isLoading = false;
+    currentGroups = [];
+    renderedGroups = 0;
     activeSection = "";
     isFullMode = false;
     if (panel) panel.classList.remove("is-full-mode");
@@ -337,10 +344,10 @@
   });
 
   results.addEventListener("scroll", function () {
-    if (isLoading || currentOffset >= currentTotal) return;
+    if (renderedGroups >= currentGroups.length) return;
     var scrollBottom = results.scrollHeight - results.scrollTop - results.clientHeight;
     if (scrollBottom < 200) {
-      loadMore();
+      appendGroups(lastTerm);
     }
   });
 
@@ -354,30 +361,33 @@
   });
 
   input.addEventListener("keydown", function (e) {
+    var rows = results.querySelectorAll(".sarde-search-result");
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      if (currentHits.length) {
-        selectedIndex = Math.min(selectedIndex + 1, currentHits.length - 1);
+      if (rows.length) {
+        selectedIndex = Math.min(selectedIndex + 1, rows.length - 1);
         updateSelection();
-        if (selectedIndex >= currentHits.length - 3 && currentOffset < currentTotal && !isLoading) {
-          loadMore();
+        if (selectedIndex >= rows.length - 3 && renderedGroups < currentGroups.length) {
+          appendGroups(lastTerm);
         }
       }
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      if (currentHits.length) {
+      if (rows.length) {
         selectedIndex = Math.max(selectedIndex - 1, 0);
         updateSelection();
       }
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (selectedIndex >= 0 && selectedIndex < currentHits.length) {
-        var links = results.querySelectorAll(".sarde-search-result");
-        if (links[selectedIndex]) {
-          var href = links[selectedIndex].href;
-          close();
-          window.location.href = href;
-        }
+      var row = rows[selectedIndex];
+      if (!row) return;
+      if (row.tagName === "A") {
+        var href = row.href;
+        close();
+        window.location.href = href;
+      } else {
+        // The "Show N more sections" row expands in place.
+        row.click();
       }
     }
   });
@@ -387,13 +397,15 @@
 
   // --- Search ---
 
-  function buildSearchOpts(term, offset) {
+  // Every hit is fetched in one query so they can be grouped by page; the
+  // list then renders a batch of groups at a time.
+  function buildSearchOpts(term) {
     var opts = {
       term: term,
       properties: ["title", "content", "description", "tags"],
       boost: { title: 5, tags: 2.5, description: 2 },
-      limit: PAGE_SIZE,
-      offset: offset,
+      limit: HIT_LIMIT,
+      offset: 0,
       tolerance: 1
     };
     var where = {};
@@ -401,6 +413,51 @@
     if (activeSection) where.section = { eq: activeSection };
     if (Object.keys(where).length) opts.where = where;
     return opts;
+  }
+
+  // groupHits turns search hits into one group per page, best page first.
+  // A group's score is its best hit, where the page's own document counts
+  // double so that a page whose title or description matches leads, plus 0.3
+  // of its other hits, so that a page with several matching sections outranks
+  // a page with one. Sections are ordered by score. It reads only its
+  // arguments, so the ranking can be checked outside a browser.
+  function groupHits(hits, pages) {
+    var byUrl = {};
+    var groups = [];
+    hits.forEach(function (h, i) {
+      var d = h.document || h;
+      var score = typeof h.score === "number" ? h.score : 0;
+      var url = (d.url || "").split("#")[0];
+      var g = byUrl[url];
+      if (!g) {
+        g = byUrl[url] = { url: url, page: null, pageMatched: false, sections: [], score: 0, best: 0, pageScore: 0, sum: 0, order: i };
+        groups.push(g);
+      }
+      g.sum += score;
+      if (score > g.best) g.best = score;
+      if (d.kind === "heading") {
+        g.sections.push({ doc: d, score: score, order: i });
+      } else {
+        g.page = d;
+        g.pageMatched = true;
+        g.pageScore = score;
+      }
+    });
+    groups.forEach(function (g) {
+      if (!g.page) g.page = pages[g.url];
+      if (!g.page) {
+        // No page document in the index: name the page from a section's
+        // breadcrumb, whose last entry is the page title.
+        var first = g.sections[0].doc;
+        var crumbs = (first.breadcrumb || "").split(" > ");
+        var title = crumbs.pop();
+        g.page = { url: g.url, title: title || g.url, breadcrumb: crumbs.join(" > "), section: first.section, kind: "page" };
+      }
+      g.sections.sort(function (a, b) { return (b.score - a.score) || (a.order - b.order); });
+      g.score = Math.max(g.best, 2 * g.pageScore) + 0.3 * (g.sum - g.best);
+    });
+    groups.sort(function (a, b) { return (b.score - a.score) || (a.order - b.order); });
+    return groups;
   }
 
   function showMinLengthMessage() {
@@ -413,6 +470,12 @@
     initial.hidden = false;
   }
 
+  function resetResults() {
+    selectedIndex = -1;
+    currentGroups = [];
+    renderedGroups = 0;
+  }
+
   function runSearch(term) {
     if (!term) {
       clearChildren(results);
@@ -420,10 +483,7 @@
       hideEmpty();
       renderInitialState();
       if (initial) initial.hidden = false;
-      selectedIndex = -1;
-      currentHits = [];
-      currentTotal = 0;
-      currentOffset = 0;
+      resetResults();
       return;
     }
     if (term.length < MIN_TERM_LENGTH) {
@@ -431,66 +491,31 @@
       results.hidden = true;
       hideEmpty();
       showMinLengthMessage();
-      selectedIndex = -1;
-      currentHits = [];
-      currentTotal = 0;
-      currentOffset = 0;
+      resetResults();
       return;
     }
     if (initial) initial.hidden = true;
-    currentOffset = 0;
     clearChildren(results);
     results.hidden = false;
     showSpinner(results);
     loadIndex().then(function (ctx) {
-      return ctx.orama.search(ctx.db, buildSearchOpts(term, 0));
+      return ctx.orama.search(ctx.db, buildSearchOpts(term));
     }).then(function (res) {
+      // A slower, older query must not replace the results of a newer one.
+      if (term !== lastTerm) return;
       var hits = res && res.hits ? res.hits : [];
-      currentTotal = res && res.count ? res.count : hits.length;
-      currentHits = hits;
-      currentOffset = hits.length;
-      selectedIndex = -1;
-      if (hits.length) saveRecentSearch(term);
-      if (isFullMode) {
-        renderFullMode(currentHits, term, currentTotal);
-        if (currentHits.length) {
-          selectedIndex = 0;
-          updateSelection();
-        }
-      } else {
-        render(currentHits, term, currentTotal);
+      resetResults();
+      currentGroups = groupHits(hits, pageByUrl);
+      if (currentGroups.length) saveRecentSearch(term);
+      render(term);
+      if (isFullMode && currentGroups.length) {
+        selectedIndex = 0;
+        updateSelection();
       }
     }).catch(function () {
       clearChildren(results);
-      currentHits = [];
-      currentTotal = 0;
-      currentOffset = 0;
-      selectedIndex = -1;
+      resetResults();
       showEmpty();
-    });
-  }
-
-  function loadMore() {
-    var term = lastTerm;
-    if (!term || currentOffset >= currentTotal || isLoading) return;
-    isLoading = true;
-    showSpinner(results);
-    loadIndex().then(function (ctx) {
-      return ctx.orama.search(ctx.db, buildSearchOpts(term, currentOffset));
-    }).then(function (res) {
-      removeSpinner();
-      var hits = res && res.hits ? res.hits : [];
-      currentHits = currentHits.concat(hits);
-      currentOffset += hits.length;
-      if (isFullMode) {
-        appendCompactResults(hits, term);
-      } else {
-        appendResults(hits, term);
-      }
-      isLoading = false;
-    }).catch(function () {
-      removeSpinner();
-      isLoading = false;
     });
   }
 
@@ -592,9 +617,12 @@
     });
   }
 
-  function render(hits, term, totalCount) {
+  // render shows the current groups from the start: one compact row per page
+  // in full mode, otherwise a row per page followed by its matching sections.
+  function render(term) {
     clearChildren(results);
-    if (!hits.length) {
+    renderedGroups = 0;
+    if (!currentGroups.length) {
       results.hidden = true;
       showEmpty();
       return;
@@ -602,45 +630,51 @@
     hideEmpty();
     results.hidden = false;
 
+    var count = currentGroups.length;
     var header = document.createElement("li");
     header.className = "sarde-search-results-header";
-    header.textContent = plural("results_count", totalCount, { count: totalCount, term: term });
+    header.textContent = plural("results_count", count, { count: count, term: term });
     results.appendChild(header);
 
-    var groups = {};
-    var groupOrder = [];
-    hits.forEach(function (h) {
-      var d = h.document || h;
-      var groupKey = d.section || str("group_other");
-      if (!groups[groupKey]) {
-        groups[groupKey] = [];
-        groupOrder.push(groupKey);
-      }
-      groups[groupKey].push(d);
-    });
-
-    groupOrder.forEach(function (key) {
-      var groupHeader = document.createElement("li");
-      groupHeader.className = "sarde-search-group-header";
-      groupHeader.setAttribute("data-search-group", key);
-      groupHeader.innerHTML = '<span class="sarde-search-group-icon">' + FOLDER_ICON + "</span>" + escapeHTML(key);
-      results.appendChild(groupHeader);
-
-      groups[key].forEach(function (d) {
-        results.appendChild(buildResultItem(d, term));
-      });
-    });
+    appendGroups(term);
   }
 
-  function buildResultItem(d, term) {
+  // appendGroups adds the next batch of page groups to the list.
+  function appendGroups(term) {
+    var end = Math.min(renderedGroups + GROUPS_PER_BATCH, currentGroups.length);
+    for (var i = renderedGroups; i < end; i++) {
+      var g = currentGroups[i];
+      if (isFullMode) {
+        results.appendChild(buildCompactResultItem(g, term));
+        continue;
+      }
+      results.appendChild(buildResultItem(g.page, term, g, false));
+      g.sections.slice(0, SECTIONS_SHOWN).forEach(function (s) {
+        results.appendChild(buildResultItem(s.doc, term, g, true));
+      });
+      if (g.sections.length > SECTIONS_SHOWN) {
+        results.appendChild(buildMoreItem(g, term));
+      }
+    }
+    renderedGroups = end;
+  }
+
+  function containsTerm(text, term) {
+    return !!text && !!term && text.toLowerCase().indexOf(term.toLowerCase()) !== -1;
+  }
+
+  // buildResultItem builds the row of a page (isSection false) or of one of
+  // its matching sections.
+  function buildResultItem(d, term, group, isSection) {
     var li = document.createElement("li");
     var a = document.createElement("a");
-    a.className = "sarde-search-result";
+    a.className = "sarde-search-result" + (isSection ? " is-section" : "");
     a.href = withQuery(d.url, term) || "#";
+    rowData.set(a, { group: group, doc: d });
 
     var icon = document.createElement("span");
     icon.className = "sarde-search-result-icon";
-    icon.innerHTML = d.kind === "heading" ? HASH_ICON : PAGE_ICON;
+    icon.innerHTML = isSection ? HASH_ICON : PAGE_ICON;
     a.appendChild(icon);
 
     var contentDiv = document.createElement("div");
@@ -651,7 +685,7 @@
     title.innerHTML = highlight(d.title || d.url || "", term);
     contentDiv.appendChild(title);
 
-    var bc = d.breadcrumb || d.section || "";
+    var bc = isSection ? "" : (d.breadcrumb || d.section || "");
     if (bc) {
       var breadcrumb = document.createElement("div");
       breadcrumb.className = "sarde-search-result-breadcrumb";
@@ -661,10 +695,21 @@
       contentDiv.appendChild(breadcrumb);
     }
 
-    if (d.content || d.description) {
+    // A page row above its sections shows an excerpt only when the page's
+    // own text holds the term: the section rows carry the other snippets.
+    var excerptHTML = "";
+    if (isSection || !group.sections.length) {
+      if (d.content) excerptHTML = snippet(d.content, term);
+      else if (d.description) excerptHTML = highlight(d.description, term);
+    } else if (containsTerm(d.content, term)) {
+      excerptHTML = snippet(d.content, term);
+    } else if (containsTerm(d.description, term)) {
+      excerptHTML = highlight(d.description, term);
+    }
+    if (excerptHTML) {
       var exc = document.createElement("div");
       exc.className = "sarde-search-result-excerpt";
-      exc.innerHTML = d.content ? snippet(d.content, term) : highlight(d.description, term);
+      exc.innerHTML = excerptHTML;
       contentDiv.appendChild(exc);
     }
 
@@ -679,35 +724,28 @@
     return li;
   }
 
-  function appendResults(hits, term) {
-    var groups = {};
-    var groupOrder = [];
-    hits.forEach(function (h) {
-      var d = h.document || h;
-      var groupKey = d.section || str("group_other");
-      if (!groups[groupKey]) {
-        groups[groupKey] = [];
-        groupOrder.push(groupKey);
-      }
-      groups[groupKey].push(d);
-    });
-
-    groupOrder.forEach(function (key) {
-      var existing = null;
-      results.querySelectorAll(".sarde-search-group-header").forEach(function (el) {
-        if (el.getAttribute("data-search-group") === key) existing = el;
+  // buildMoreItem builds the row that stands for a page's sections past the
+  // first SECTIONS_SHOWN. Activating it puts those sections in its place.
+  function buildMoreItem(group, term) {
+    var rest = group.sections.slice(SECTIONS_SHOWN);
+    var li = document.createElement("li");
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sarde-search-result is-more";
+    btn.textContent = plural("more_sections", rest.length, { count: rest.length });
+    btn.addEventListener("click", function () {
+      var wasSelected = btn.classList.contains("is-selected");
+      rest.forEach(function (s) {
+        results.insertBefore(buildResultItem(s.doc, term, group, true), li);
       });
-      if (!existing) {
-        var groupHeader = document.createElement("li");
-        groupHeader.className = "sarde-search-group-header";
-        groupHeader.setAttribute("data-search-group", key);
-        groupHeader.innerHTML = '<span class="sarde-search-group-icon">' + FOLDER_ICON + "</span>" + escapeHTML(key);
-        results.appendChild(groupHeader);
-      }
-      groups[key].forEach(function (d) {
-        results.appendChild(buildResultItem(d, term));
-      });
+      li.remove();
+      // The first revealed section takes the row's place in the list, and
+      // with it the selection.
+      if (wasSelected) updateSelection();
+      input.focus();
     });
+    li.appendChild(btn);
+    return li;
   }
 
   // --- Utilities ---
@@ -735,11 +773,6 @@
     li.innerHTML = '<div class="sarde-search-spinner"></div>';
     container.appendChild(li);
     return li;
-  }
-
-  function removeSpinner() {
-    var el = results.querySelector(".sarde-search-loading");
-    if (el) el.remove();
   }
 
   function clearChildren(node) {
@@ -773,18 +806,13 @@
       }
     }
 
-    if (enabled) {
-      if (currentHits.length) {
-        renderFullMode(currentHits, lastTerm, currentTotal);
+    // The two modes list different rows, so the selection starts over.
+    clearPreview();
+    selectedIndex = -1;
+    if (currentGroups.length) {
+      render(lastTerm);
+      if (enabled) {
         selectedIndex = 0;
-        updateSelection();
-      } else {
-        clearPreview();
-      }
-    } else {
-      clearPreview();
-      if (currentHits.length) {
-        render(currentHits, lastTerm, currentTotal);
         updateSelection();
       }
     }
@@ -796,32 +824,28 @@
     });
   }
 
-  function renderFullMode(hits, term, totalCount) {
-    clearChildren(results);
-    if (!hits.length) {
-      results.hidden = true;
-      showEmpty();
-      return;
-    }
-    hideEmpty();
-    results.hidden = false;
-
-    var header = document.createElement("li");
-    header.className = "sarde-search-results-header";
-    header.textContent = plural("results_count", totalCount, { count: totalCount, term: term });
-    results.appendChild(header);
-
-    hits.forEach(function (h) {
-      var d = h.document || h;
-      results.appendChild(buildCompactResultItem(d, term));
-    });
+  // groupMatchCount counts the exact matches of term in a page's own text
+  // and in its matching sections.
+  function groupMatchCount(group, term) {
+    var n = countMatches(group.page.content || "", term);
+    group.sections.forEach(function (s) { n += countMatches(s.doc.content || "", term); });
+    return n;
   }
 
-  function buildCompactResultItem(d, term) {
+  function groupHasContent(group) {
+    if (group.page.content) return true;
+    return group.sections.some(function (s) { return !!s.doc.content; });
+  }
+
+  // buildCompactResultItem builds a page's row for the full mode list. Its
+  // sections are shown in the preview pane.
+  function buildCompactResultItem(group, term) {
+    var d = group.page;
     var li = document.createElement("li");
     var a = document.createElement("a");
     a.className = "sarde-search-result is-compact";
     a.href = withQuery(d.url, term) || "#";
+    rowData.set(a, { group: group, doc: d });
     a.addEventListener("click", function (e) {
       if (isFullMode) {
         e.preventDefault();
@@ -842,13 +866,13 @@
     titleEl.className = "sarde-search-result-title";
     titleEl.innerHTML = highlight(d.title || d.url || "", term);
     titleRow.appendChild(titleEl);
-    var mc = countMatches(d.content || "", term);
+    var mc = groupMatchCount(group, term);
     if (mc > 0) {
       var badge = document.createElement("span");
       badge.className = "sarde-search-compact-badge";
       badge.textContent = mc;
       titleRow.appendChild(badge);
-    } else if (d.content) {
+    } else if (groupHasContent(group)) {
       var fuzzBadge = document.createElement("span");
       fuzzBadge.className = "sarde-search-compact-badge sarde-search-compact-badge--fuzzy";
       fuzzBadge.textContent = "~";
@@ -876,18 +900,34 @@
     return li;
   }
 
-  function appendCompactResults(hits, term) {
-    hits.forEach(function (h) {
-      var d = h.document || h;
-      results.appendChild(buildCompactResultItem(d, term));
+  // appendSnippets adds up to max snippets of content around term to parent
+  // and reports whether it added any.
+  function appendSnippets(parent, content, term, max) {
+    var snippets = extractSnippets(content || "", term, 100, max);
+    snippets.forEach(function (s, i) {
+      if (i > 0) {
+        var sep = document.createElement("div");
+        sep.className = "sarde-search-preview-snippet-sep";
+        sep.textContent = "...";
+        parent.appendChild(sep);
+      }
+      var snipEl = document.createElement("div");
+      snipEl.className = "sarde-search-preview-snippet";
+      snipEl.innerHTML = highlight(s.text, term);
+      parent.appendChild(snipEl);
     });
+    return snippets.length > 0;
   }
 
+  // updatePreview fills the full mode preview pane for the selected page:
+  // the page's own matches, then each matching section with its snippets.
   function updatePreview(index) {
     if (!previewEl || !isFullMode) return;
-    var h = currentHits[index];
-    if (!h) { clearPreview(); return; }
-    var doc = h.document || h;
+    var row = results.querySelectorAll(".sarde-search-result")[index];
+    var data = row && rowData.get(row);
+    if (!data) { clearPreview(); return; }
+    var group = data.group;
+    var doc = group.page;
     previewEl.removeAttribute("hidden");
     clearChildren(previewEl);
 
@@ -945,7 +985,7 @@
       previewEl.appendChild(tagsEl);
     }
 
-    var mc = countMatches(doc.content || "", lastTerm);
+    var mc = groupMatchCount(group, lastTerm);
     if (mc > 0) {
       var mcEl = document.createElement("div");
       mcEl.className = "sarde-search-preview-match-count";
@@ -953,22 +993,20 @@
       previewEl.appendChild(mcEl);
     }
 
-    var baseUrl = (doc.url || "").split("#")[0];
-    var headings = [];
-    currentHits.forEach(function (hit) {
-      var d = hit.document || hit;
-      if (d.kind === "heading" && d.url && d.url.indexOf(baseUrl + "#") === 0) {
-        headings.push(d);
-      }
-    });
-    if (headings.length) {
+    var pageSnippets = document.createElement("div");
+    pageSnippets.className = "sarde-search-preview-snippets";
+    var hasPageSnippets = appendSnippets(pageSnippets, doc.content, lastTerm, 5);
+    if (hasPageSnippets) previewEl.appendChild(pageSnippets);
+
+    if (group.sections.length) {
       var hdSection = document.createElement("div");
       hdSection.className = "sarde-search-preview-headings";
       var hdLabel = document.createElement("div");
       hdLabel.className = "sarde-search-preview-headings-label";
       hdLabel.textContent = str("matching_sections");
       hdSection.appendChild(hdLabel);
-      headings.forEach(function (hd) {
+      group.sections.forEach(function (s) {
+        var hd = s.doc;
         var hdHref = withQuery(hd.url, lastTerm);
         var link = document.createElement("a");
         link.className = "sarde-search-preview-heading";
@@ -980,36 +1018,21 @@
           window.location.href = hdHref;
         });
         hdSection.appendChild(link);
+        appendSnippets(hdSection, hd.content, lastTerm, 2);
       });
       previewEl.appendChild(hdSection);
     }
 
+    if (hasPageSnippets || group.sections.length) return;
+
+    // Nothing to quote: a fuzzy or title-only match on a page without
+    // matching sections.
     var content = doc.content || "";
     if (content) {
-      var snippets = extractSnippets(content, lastTerm);
-      if (snippets.length) {
-        var snippetsEl = document.createElement("div");
-        snippetsEl.className = "sarde-search-preview-snippets";
-        snippets.forEach(function (s, i) {
-          if (i > 0) {
-            var sep = document.createElement("div");
-            sep.className = "sarde-search-preview-snippet-sep";
-            sep.textContent = "...";
-            snippetsEl.appendChild(sep);
-          }
-          var snipEl = document.createElement("div");
-          snipEl.className = "sarde-search-preview-snippet";
-          snipEl.innerHTML = highlight(s.text, lastTerm);
-          snippetsEl.appendChild(snipEl);
-        });
-        previewEl.appendChild(snippetsEl);
-      } else {
-        var fallbackEl = document.createElement("div");
-        fallbackEl.className = "sarde-search-preview-excerpt";
-        var preview = content.length > 300 ? content.slice(0, 300) + "..." : content;
-        fallbackEl.textContent = preview;
-        previewEl.appendChild(fallbackEl);
-      }
+      var fallbackEl = document.createElement("div");
+      fallbackEl.className = "sarde-search-preview-excerpt";
+      fallbackEl.textContent = content.length > 300 ? content.slice(0, 300) + "..." : content;
+      previewEl.appendChild(fallbackEl);
     } else if (doc.description) {
       var descEl = document.createElement("div");
       descEl.className = "sarde-search-preview-excerpt";

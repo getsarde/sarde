@@ -21,13 +21,15 @@ Press **Ctrl+K** (Windows and Linux) or **Cmd+K** (macOS), or click the search b
 
 <!-- SCREENSHOT: search-modal - search modal with results list and keyboard hints -->
 
-Type a query to see results. Use the arrow keys to move through them, Enter to open one, and Escape to close the modal.
+Type a query to see results. Each page that matches appears once, with its best-matching sections listed beneath it. A page with more than three matching sections ends with a **Show N more sections** row that reveals the rest. Pages are ordered by relevance: a match in the page's title or description counts most, and several matching sections count more than one.
+
+Use the arrow keys to move through the rows, Enter to open a page or section, and Escape to close the modal.
 
 ### Full-search mode
 
 Press **Ctrl+Space** (Windows and Linux) or **Cmd+Space** (macOS) inside the search modal to toggle full-search mode.
 
-→ The modal expands into a split pane with the result list on the left and a preview of the selected result on the right.
+→ The modal expands into a split pane with one row per matching page on the left and a preview of the selected page on the right. The preview lists the page's matching sections with the text around each match.
 
 <!-- SCREENSHOT: search-full-mode - split-pane search with result list and content preview -->
 
@@ -49,9 +51,9 @@ Every `h2`, `h3`, and `h4` heading generates its own search document with an anc
 
 For example, searching "photosynthesis" might return:
 
-- **Photosynthesis** (page result, `/biology/photosynthesis/`)
-- **Light Reactions** (heading result, `/biology/photosynthesis/#light-reactions`)
-- **Calvin Cycle** (heading result, `/biology/photosynthesis/#calvin-cycle`)
+- **Photosynthesis** (page, `/biology/photosynthesis/`)
+  - **Light Reactions** (section, `/biology/photosynthesis/#light-reactions`)
+  - **Calvin Cycle** (section, `/biology/photosynthesis/#calvin-cycle`)
 
 ## Configuration
 
