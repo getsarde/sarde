@@ -250,8 +250,10 @@ func searchBuildDone(ctx *BuildDoneContext, cfg map[string]any, cache *searchDoc
 // are deduplicated within the page; cross-page dedup happens at the call
 // site against the global seen set.
 func buildSearchDocs(page *engine.Page, url string, maxLen int) []searchDocument {
-	raw := TruncateRuneSafe(string(page.Content), maxLen*3)
-	content := TruncateRuneSafe(ExtractSearchText(raw), maxLen)
+	// The cap applies to the extracted text, never to the HTML: a code block
+	// is tens of kilobytes of markup for no searchable text, so cutting the
+	// HTML first drops the prose that follows it.
+	content := TruncateRuneSafe(ExtractSearchText(string(page.Content)), maxLen)
 
 	section := ""
 	if page.Collection != nil {

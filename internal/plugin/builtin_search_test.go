@@ -673,6 +673,50 @@ func TestSearch_ContentTruncation(t *testing.T) {
 	}
 }
 
+// TestSearch_IndexesTextAfterHeavyMarkup guards against cutting the rendered
+// HTML before extracting text: a code block is far more markup than text, so
+// prose after it must still reach the index.
+func TestSearch_IndexesTextAfterHeavyMarkup(t *testing.T) {
+	outDir := t.TempDir()
+	var warnings []engine.ValidationWarning
+
+	// Well over max_content_length*3 bytes of skipped markup before the prose.
+	block := `<div class="kazari-block not-content"><figure class="frame">` +
+		strings.Repeat(`<div class="kz-line"><span style="color:#24292e">$x</span></div>`, 200) +
+		`</figure></div>`
+	body := "<p>Intro.</p>" + block + "<p>The null coalescing operator.</p>"
+
+	ctx := &BuildDoneContext{
+		Config:    config.Defaults(),
+		OutputDir: outDir,
+		Pages: []*engine.Page{
+			{PageIdentity: engine.PageIdentity{Title: "Code", RelPermalink: "/code/"}, PageContent: engine.PageContent{Content: template.HTML(body)}},
+		},
+	}
+	ctx.SetWarnings(&warnings)
+
+	cfg := map[string]any{"max_content_length": 100}
+	if len(body) <= 100*3 {
+		t.Fatalf("fixture too small: %d bytes", len(body))
+	}
+	searchBuildDone(ctx, cfg, &searchDocCache{})
+
+	data, err := readTestFile(outDir, "search-index.en.json")
+	if err != nil {
+		t.Fatalf("reading search-index.en.json: %v", err)
+	}
+	var docs []searchDocument
+	if err := json.Unmarshal(data, &docs); err != nil {
+		t.Fatalf("unmarshaling search index: %v", err)
+	}
+	if len(docs) == 0 {
+		t.Fatal("expected at least 1 document in search index")
+	}
+	if want := "Intro. The null coalescing operator."; docs[0].Content != want {
+		t.Errorf("content = %q, want %q", docs[0].Content, want)
+	}
+}
+
 func TestTruncateRuneSafe(t *testing.T) {
 	tests := []struct {
 		name string

@@ -9,6 +9,10 @@ Notable changes to Sarde, grouped by release. Bug fixes, new features, and break
 
 ## Unreleased
 
+### Fixed
+
+- **Search finds text that comes after code blocks:** the search index took a page's text from the first 15,000 bytes of its HTML (three times `max_content_length`). A code block is mostly markup, so on a page with several code blocks the text after the first few was missing from search. The index now holds the page's text up to `max_content_length` characters, however much markup surrounds it. See [Search](/plugins/search/#configuration).
+
 ## 1.9.0 - 2026-11-26
 
 ### Added
