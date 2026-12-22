@@ -2,9 +2,9 @@ fields:
   max_content_length:
     type: number
     label: "Max Content Length"
-    hint: "Characters of text indexed per page, across all of its sections"
-    default: 50000
-    min: 100
+    hint: "Characters of text indexed per page, across all of its sections; 0 indexes all of it"
+    default: 0
+    min: 0
     max: 100000
   index_code:
     type: toggle

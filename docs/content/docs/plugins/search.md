@@ -48,7 +48,7 @@ Each heading on the page generates an additional document with the heading text 
 plugins:
   config:
     search:
-      max_content_length: 50000
+      max_content_length: 0
       index_code: true
       exclude:
         - /admin/*
@@ -57,7 +57,7 @@ plugins:
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `max_content_length` | int | `50000` | Maximum characters of text stored in the index for one page, counted after the HTML is stripped and shared by the page's sections in order. Text past the limit is not searchable. Lower values reduce index size. |
+| `max_content_length` | int | `0` | Maximum characters of text stored in the index for one page, counted after the HTML is stripped and shared by the page's sections in order. `0` means no limit: all of the page's text is indexed. With a limit, text past it is not searchable, and the build warns about each page that is cut. |
 | `index_code` | bool | `true` | Index the text of code blocks. Set to `false` to leave code blocks out and reduce index size. Inline code in a sentence is always indexed. |
 | `exclude` | string[] | `[]` | URL glob patterns for pages to exclude from the index. |
 
@@ -122,7 +122,7 @@ Page content is extracted by parsing the rendered HTML and collecting its visibl
 
 A query made only of punctuation, such as `??` or `=>`, returns no results, because the search engine splits text into words and drops punctuation. Search for a word instead, such as `isset`.
 
-The text is extracted from the whole page, divided at the headings, then truncated to `max_content_length` in page order. Truncation is rune-safe (it never splits a multi-byte UTF-8 character).
+The text is extracted from the whole page and divided at the headings. When `max_content_length` is set, the text is then truncated to that length in page order. Truncation is rune-safe (it never splits a multi-byte UTF-8 character).
 
 ## Incremental rebuild caching
 

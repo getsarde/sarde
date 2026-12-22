@@ -12,7 +12,7 @@ Notable changes to Sarde, grouped by release. Bug fixes, new features, and break
 ### Changed
 
 - **Search results link to the section that matches:** the index held a page's text in one entry, so a match in the body opened the top of the page. The text is now divided at the headings, and a result opens the heading whose section contains the match, with a snippet from that section. See [Search](/plugins/search/#search-index-structure).
-- **`max_content_length` defaults to 50,000:** the search index kept the first 5,000 characters of a page's text, so the end of a long page was not searchable. The limit still applies to the whole page, across its sections. The index file is larger: with the two fixes below, the index of the Sarde documentation grew from 0.9 MB to 1.2 MB, about 290 KB compressed. To reduce it, lower `max_content_length` or set `index_code: false`. See [Search](/guides/search/#index-size-and-excluded-urls).
+- **Search indexes all of a page's text:** the search index kept the first 5,000 characters of a page's text, so the end of a long page was not searchable. `max_content_length` now defaults to `0`, which means no limit. A site that sets a limit gets a build warning for each page the limit cuts. The index file is larger: with the two fixes below, the index of the Sarde documentation grew from 0.9 MB to 1.2 MB, about 300 KB compressed. To reduce it, set `max_content_length` or `index_code: false`. See [Search](/guides/search/#index-size-and-excluded-urls).
 
 ### Fixed
 

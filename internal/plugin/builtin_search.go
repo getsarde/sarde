@@ -107,6 +107,7 @@ func newSearchPlugin(cfg map[string]any) *Plugin {
 type searchCacheEntry struct {
 	digest string
 	docs   []searchDocument
+	cut    int // bytes of text max_content_length dropped; see buildSearchDocs
 }
 
 // searchDocCache caches per-page search documents across rebuilds, keyed by
@@ -138,7 +139,8 @@ type searchDocument struct {
 }
 
 func searchBuildDone(ctx *BuildDoneContext, cfg map[string]any, cache *searchDocCache) error {
-	maxLen := cfgutil.Int(cfg, "max_content_length", 50000)
+	// 0, the default, indexes all of a page's text.
+	maxLen := cfgutil.Int(cfg, "max_content_length", 0)
 	textOpts := SearchTextOptions{IndexCode: cfgutil.Bool(cfg, "index_code", true)}
 	excludePatterns := cfgutil.StringSlice(cfg, "exclude")
 
@@ -184,16 +186,26 @@ func searchBuildDone(ctx *BuildDoneContext, cfg map[string]any, cache *searchDoc
 		seen[url] = true
 
 		var pageDocs []searchDocument
+		cut := 0
 		if ctx.Incremental && page.ContentDigest != "" {
 			if e, ok := prev[url]; ok && e.digest == page.ContentDigest {
-				pageDocs = e.docs
+				pageDocs, cut = e.docs, e.cut
 			}
 		}
 		if pageDocs == nil {
-			pageDocs = buildSearchDocs(page, url, maxLen, textOpts)
+			pageDocs, cut = buildSearchDocs(page, url, maxLen, textOpts)
 		}
 		if page.ContentDigest != "" {
-			next[url] = searchCacheEntry{digest: page.ContentDigest, docs: pageDocs}
+			next[url] = searchCacheEntry{digest: page.ContentDigest, docs: pageDocs, cut: cut}
+		}
+		// A limit that drops text makes part of the page unsearchable with
+		// no other sign, so every build names the page.
+		if cut > 0 {
+			ctx.AddWarning(engine.ValidationWarning{
+				File:    page.FilePath,
+				Field:   "search",
+				Message: fmt.Sprintf("search index holds the first %d characters of this page's text; the last %d are not searchable (plugins.config.search.max_content_length)", maxLen, cut),
+			})
 		}
 
 		docs = append(docs, pageDocs[0])
@@ -254,11 +266,12 @@ func searchBuildDone(ctx *BuildDoneContext, cfg map[string]any, cache *searchDoc
 // page; cross-page dedup happens at the call site against the global seen
 // set.
 //
-// maxLen caps the text of the whole page, spent in document order: sections
-// past it keep their title and lose their content. The cap applies to the
-// extracted text, never to the HTML: a code block is tens of kilobytes of
+// maxLen, when positive, caps the text of the whole page, spent in document
+// order: sections past it keep their title and lose their content, and cut is
+// the number of bytes dropped. Zero or less means no cap. The cap applies to
+// the extracted text, never to the HTML: a code block is tens of kilobytes of
 // markup for little text, so cutting the HTML first drops what follows it.
-func buildSearchDocs(page *engine.Page, url string, maxLen int, opts SearchTextOptions) []searchDocument {
+func buildSearchDocs(page *engine.Page, url string, maxLen int, opts SearchTextOptions) (docs []searchDocument, cut int) {
 	headingIDs := make(map[string]bool, len(page.Headings))
 	for _, h := range page.Headings {
 		headingIDs[h.ID] = true
@@ -267,9 +280,13 @@ func buildSearchDocs(page *engine.Page, url string, maxLen int, opts SearchTextO
 
 	budget := maxLen
 	take := func(text string) string {
-		text = TruncateRuneSafe(text, budget)
-		budget -= len(text)
-		return text
+		if maxLen <= 0 {
+			return text
+		}
+		kept := TruncateRuneSafe(text, budget)
+		budget -= len(kept)
+		cut += len(text) - len(kept)
+		return kept
 	}
 	content := take(intro)
 
@@ -281,7 +298,7 @@ func buildSearchDocs(page *engine.Page, url string, maxLen int, opts SearchTextO
 	breadcrumb := buildBreadcrumb(page)
 	headingCrumb := headingBreadcrumb(breadcrumb, page.Title)
 
-	docs := []searchDocument{{
+	docs = []searchDocument{{
 		ID:          url,
 		Title:       page.Title,
 		URL:         url,
@@ -316,7 +333,7 @@ func buildSearchDocs(page *engine.Page, url string, maxLen int, opts SearchTextO
 			Lang:       page.Lang,
 		})
 	}
-	return docs
+	return docs, cut
 }
 
 // buildBreadcrumb returns the trail shown under a page's search result: the

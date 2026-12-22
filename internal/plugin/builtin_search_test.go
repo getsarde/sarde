@@ -150,7 +150,11 @@ func TestBuildSearchDocs_SplitsContentByHeading(t *testing.T) {
 		},
 	}
 
-	docs := buildSearchDocs(page, "/null/", 50000, SearchTextOptions{IndexCode: true})
+	// No limit: all of the page's text is indexed.
+	docs, cut := buildSearchDocs(page, "/null/", 0, SearchTextOptions{IndexCode: true})
+	if cut != 0 {
+		t.Errorf("cut = %d without a limit", cut)
+	}
 	want := []string{"Intro.", "Alpha text.", "Beta text.", "Gamma."}
 	if len(docs) != len(want) {
 		t.Fatalf("got %d docs, want %d", len(docs), len(want))
@@ -165,7 +169,10 @@ func TestBuildSearchDocs_SplitsContentByHeading(t *testing.T) {
 	}
 
 	// The limit is one budget for the page, spent in document order.
-	docs = buildSearchDocs(page, "/null/", 20, SearchTextOptions{IndexCode: true})
+	docs, cut = buildSearchDocs(page, "/null/", 20, SearchTextOptions{IndexCode: true})
+	if cut != len("a text.")+len("Gamma.") {
+		t.Errorf("cut = %d, want %d", cut, len("a text.")+len("Gamma."))
+	}
 	want = []string{"Intro.", "Alpha text.", "Bet", ""}
 	for i, w := range want {
 		if docs[i].Content != w {
@@ -175,7 +182,7 @@ func TestBuildSearchDocs_SplitsContentByHeading(t *testing.T) {
 
 	// A page without headings keeps all its text in the page document.
 	plain := &engine.Page{PageContent: engine.PageContent{Content: template.HTML(`<p>One.</p><h2>Two</h2><p>Three.</p>`)}}
-	docs = buildSearchDocs(plain, "/plain/", 50000, SearchTextOptions{IndexCode: true})
+	docs, _ = buildSearchDocs(plain, "/plain/", 0, SearchTextOptions{IndexCode: true})
 	if len(docs) != 1 || docs[0].Content != "One. Two Three." {
 		t.Errorf("plain page docs = %+v", docs)
 	}
@@ -761,7 +768,7 @@ func TestSearch_ContentTruncation(t *testing.T) {
 	outDir := t.TempDir()
 	var warnings []engine.ValidationWarning
 
-	longContent := "<p>" + string(make([]byte, 10000)) + "</p>"
+	longContent := "<p>" + strings.Repeat("word ", 2000) + "</p>"
 
 	ctx := &BuildDoneContext{
 		Config:    config.Defaults(),
@@ -788,6 +795,41 @@ func TestSearch_ContentTruncation(t *testing.T) {
 	}
 	if len(docs[0].Content) > 100 {
 		t.Errorf("content length = %d, should be truncated to 100", len(docs[0].Content))
+	}
+	// A page the limit cuts is named in a build warning.
+	if len(warnings) != 1 || warnings[0].Field != "search" || !strings.Contains(warnings[0].Message, "max_content_length") {
+		t.Errorf("warnings = %+v, want one search warning", warnings)
+	}
+}
+
+func TestSearch_NoLimitByDefault(t *testing.T) {
+	outDir := t.TempDir()
+	var warnings []engine.ValidationWarning
+
+	body := "<p>" + strings.Repeat("word ", 30000) + "tail</p>"
+	ctx := &BuildDoneContext{
+		Config:    config.Defaults(),
+		OutputDir: outDir,
+		Pages: []*engine.Page{
+			{PageIdentity: engine.PageIdentity{Title: "Long", RelPermalink: "/long/"}, PageContent: engine.PageContent{Content: template.HTML(body)}},
+		},
+	}
+	ctx.SetWarnings(&warnings)
+	searchBuildDone(ctx, nil, &searchDocCache{})
+
+	data, err := readTestFile(outDir, "search-index.en.json")
+	if err != nil {
+		t.Fatalf("reading search-index.en.json: %v", err)
+	}
+	var docs []searchDocument
+	if err := json.Unmarshal(data, &docs); err != nil {
+		t.Fatalf("unmarshaling search index: %v", err)
+	}
+	if len(docs) != 1 || !strings.HasSuffix(docs[0].Content, "tail") {
+		t.Fatalf("page text was cut: %d docs", len(docs))
+	}
+	if len(warnings) != 0 {
+		t.Errorf("warnings = %+v, want none", warnings)
 	}
 }
 
@@ -1049,7 +1091,7 @@ func TestBuildSearchDocs_HeadingBreadcrumbs(t *testing.T) {
 			PageContent:       engine.PageContent{Headings: []engine.Heading{{Level: 2, ID: "overview", Text: "Overview"}}},
 			PageRelationships: engine.PageRelationships{Collection: tt.col, Section: tt.section},
 		}
-		docs := buildSearchDocs(page, "/page/", 5000, SearchTextOptions{IndexCode: true})
+		docs, _ := buildSearchDocs(page, "/page/", 5000, SearchTextOptions{IndexCode: true})
 		if len(docs) != 2 {
 			t.Fatalf("%s: expected page + heading docs, got %d", tt.name, len(docs))
 		}
