@@ -202,6 +202,8 @@
       import(_base + "/assets/vendor/orama/stemmers/" + langBase + ".js").catch(function () { return null; })
     ]).then(function (arr) {
       var orama = arr[0], docs = arr[1], langMod = arr[2];
+      var stemmer = langMod && langMod.stemmer;
+      if (stemmer && langBase === "en") stemmer = consistentStem(stemmer);
       var schema = { id: "string", title: "string", url: "string", content: "string", description: "string", section: "enum", tags: "string[]", version: "enum", breadcrumb: "string", kind: "enum", anchor: "string" };
       var db;
       if (langMod && langMod.language && langMod.stemmer) {
@@ -211,7 +213,7 @@
             tokenizer: {
               language: langMod.language,
               stemming: true,
-              stemmer: langMod.stemmer,
+              stemmer: stemmer,
               stopWords: langMod.stopwords || undefined
             }
           }
@@ -230,8 +232,7 @@
       availableSections = Object.keys(sectionSet).sort();
       renderFilterChips();
 
-      var stem = langMod && langMod.stemmer ? langMod.stemmer : function (w) { return w; };
-      return { orama: orama, db: db, stem: stem };
+      return { orama: orama, db: db, stem: stemmer || function (w) { return w; } };
     });
     return dbPromise;
   }
@@ -421,6 +422,19 @@
   // Typo matches are looked for only when fewer pages than this match the
   // query as typed, and they are listed after those pages.
   var FUZZY_BELOW = 5;
+
+  // consistentStem wraps the English stemmer so that a word and its "-ment"
+  // form share a stem. The stemmer turns a final "y" into "i" ("deploy" and
+  // "deploying" become "deploi") but not before "-ment" ("deployment" becomes
+  // "deploy"), so a search for "deploy" missed every "deployment". Turning
+  // the final "i" of a longer stem back into "y" makes the two agree. The
+  // index and the queries must both use the wrapped stemmer.
+  function consistentStem(stem) {
+    return function (word) {
+      var s = stem(word);
+      return s.length >= 5 && s.charAt(s.length - 1) === "i" ? s.slice(0, -1) + "y" : s;
+    };
+  }
 
   // buildSearchOpts gives the options of one query. filters holds the version
   // and collection the results are limited to; extra sets how words match.
