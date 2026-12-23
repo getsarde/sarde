@@ -27,6 +27,7 @@ Notable changes to Sarde, grouped by release. Bug fixes, new features, and break
 
 ### Fixed
 
+- **No 404 in the browser console on a page in a language without word-form rules:** on a Japanese or Czech page, for example, opening search requested a stemmer file that does not exist. Search worked, but the browser logged the failed request. The file is now requested only for a language that has one.
 - **Search finds accented words typed without accents:** in French, Spanish and Portuguese, `securite`, `informacion` and `configuracao` found nothing, although `resume` found "Résumé". Words with endings such as `-ité`, `-ción` and `-ção` matched only when typed with the accent. Letters that have no plain form in Unicode also match now: `lodz` finds "Łódź".
 - **Search finds a word inside a longer word of a title:** `leiste` finds a page or section titled "Seitenleiste". This covers titles and headings when fewer than five pages match; a word inside a longer word of the body text is still not found.
 - **Search finds a word typed with two letters swapped:** `sidebra` finds "Sidebar". Like other misspellings, it applies to words of four or more letters when fewer than five pages match. A query of two or three letters no longer matches words that differ by a letter.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"sort"
 	"strings"
 	"sync"
 
@@ -69,7 +70,9 @@ func newSearchPlugin(cfg map[string]any) *Plugin {
 				}
 			}
 		}
-		jsonBytes, _ := json.Marshal(map[string]any{"strings": strs})
+		// "stemmers" names the stemmer modules that exist, so the runtime
+		// requests one only for a language that has it.
+		jsonBytes, _ := json.Marshal(map[string]any{"strings": strs, "stemmers": searchStemmerLangs()})
 		// Merge form: other plugins (clientplugins, telescope) share
 		// window.__SARDE__.pluginConfig and must not be clobbered.
 		s := template.JS(
@@ -413,17 +416,21 @@ func writeSearchAssets(ctx *BuildDoneContext, byLang map[string][]searchDocument
 	}
 
 	// Copy only the stemmer modules matching the emitted index lanes. A
-	// language without a vendored module simply gets none; the client falls
-	// back to default tokenization.
+	// language without a vendored module simply gets none; the client knows
+	// the list (pluginConfig.search.stemmers) and matches words as written.
+	available := make(map[string]bool)
+	for _, base := range searchStemmerLangs() {
+		available[base] = true
+	}
 	copied := make(map[string]bool, len(byLang))
 	for lang := range byLang {
 		base := searchLangBase(lang)
-		if base == "" || copied[base] {
+		if !available[base] || copied[base] {
 			continue
 		}
 		data, err := fs.ReadFile(searchAssetsFS, "search_assets/stemmers/"+base+".js")
 		if err != nil {
-			continue
+			return err
 		}
 		copied[base] = true
 		if err := ctx.WriteFile("assets/vendor/orama/stemmers/"+base+".js", data); err != nil {
@@ -431,6 +438,30 @@ func writeSearchAssets(ctx *BuildDoneContext, byLang map[string][]searchDocument
 		}
 	}
 	return nil
+}
+
+var (
+	searchStemmerOnce sync.Once
+	searchStemmerList []string
+)
+
+// searchStemmerLangs lists the languages that have a vendored stemmer module
+// (search_assets/stemmers/<base>.js), sorted. The embedded directory is the
+// only source: adding a module file is enough to announce it to the runtime.
+func searchStemmerLangs() []string {
+	searchStemmerOnce.Do(func() {
+		entries, err := fs.ReadDir(searchAssetsFS, "search_assets/stemmers")
+		if err != nil {
+			return
+		}
+		for _, e := range entries {
+			if name := e.Name(); !e.IsDir() && strings.HasSuffix(name, ".js") {
+				searchStemmerList = append(searchStemmerList, strings.TrimSuffix(name, ".js"))
+			}
+		}
+		sort.Strings(searchStemmerList)
+	})
+	return searchStemmerList
 }
 
 // searchLangBase gives the name of the stemmer module of a site language:

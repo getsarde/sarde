@@ -3,6 +3,9 @@ package plugin
 import (
 	"encoding/json"
 	"html/template"
+	"io/fs"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -627,6 +630,46 @@ func TestSearch_BeforeRenderAppendsScripts(t *testing.T) {
 	// "search."-prefixed value as unresolved and falls back to English.
 	if !strings.Contains(script, `"recent":"search.recent"`) {
 		t.Errorf("expected raw key fallback for recent, got: %s", script)
+	}
+}
+
+// The runtime requests a stemmer module only for a language in this list, so
+// it must name exactly the embedded modules, on every page language.
+func TestSearch_BeforeRenderListsStemmerModules(t *testing.T) {
+	entries, err := fs.ReadDir(searchAssetsFS, "search_assets/stemmers")
+	if err != nil {
+		t.Fatalf("read embedded stemmers: %v", err)
+	}
+	var want []string
+	for _, e := range entries {
+		want = append(want, strings.TrimSuffix(e.Name(), ".js"))
+	}
+	sort.Strings(want)
+	if len(want) == 0 {
+		t.Fatal("no embedded stemmer modules")
+	}
+
+	p := newSearchPlugin(nil)
+	for _, lang := range []string{"", "en", "ja"} {
+		rd := &engine.RouteData{}
+		err := p.Hooks.BeforeRender(&BeforeRenderContext{
+			Page:      &engine.Page{PageIdentity: engine.PageIdentity{Title: "X"}, PageI18n: engine.PageI18n{Lang: lang}},
+			RouteData: rd,
+		})
+		if err != nil {
+			t.Fatalf("BeforeRender(%q): %v", lang, err)
+		}
+		script := string(rd.InlineScripts[0])
+		raw := strings.TrimSuffix(script[strings.Index(script, "pluginConfig.search=")+len("pluginConfig.search="):], ";")
+		var cfg struct {
+			Stemmers []string `json:"stemmers"`
+		}
+		if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
+			t.Fatalf("lang %q: config is not JSON: %v\n%s", lang, err, raw)
+		}
+		if !reflect.DeepEqual(cfg.Stemmers, want) {
+			t.Errorf("lang %q: stemmers = %v, want %v", lang, cfg.Stemmers, want)
+		}
 	}
 }
 

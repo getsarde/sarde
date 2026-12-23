@@ -15,7 +15,7 @@ const from = source.indexOf("// --- ranking:");
 const to = source.indexOf("// --- end ranking ---");
 assert.ok(from > 0 && to > from, "ranking block not found in static-search.js");
 const runtime = new Function(
-  `${source.slice(from, to)}\nreturn { createTokenizer, consistentStem, foldAccents, searchPages, swapVariants };`,
+  `${source.slice(from, to)}\nreturn { createTokenizer, consistentStem, foldAccents, searchPages, stemmerModule, swapVariants };`,
 )();
 const orama = await import(new URL("orama.esm.js", assets));
 const schema = new Function(`return ${source.match(/(?:var|let|const) schema = (\{[^}]*\});/)[1]}`)();
@@ -171,6 +171,19 @@ test("Czech: a language without a stemmer still folds accents", async () => {
     ["Česká republika", "Jiná stránka."],
   ]);
   await finds(search, { prirucka: "Příručka", příručka: "Příručka", ceska: "Česká republika" });
+});
+
+test("a stemmer module is requested only for a language that has one", () => {
+  const available = ["en", "no", "pt"];
+  assert.equal(runtime.stemmerModule("en", available), "en");
+  assert.equal(runtime.stemmerModule("pt-BR", available), "pt");
+  assert.equal(runtime.stemmerModule("pt_br", available), "pt");
+  assert.equal(runtime.stemmerModule("nb", available), "no");
+  assert.equal(runtime.stemmerModule("nn-NO", available), "no");
+  assert.equal(runtime.stemmerModule("ja", available), "");
+  assert.equal(runtime.stemmerModule("cs", []), "");
+  // A page built before the list existed: the import is attempted.
+  assert.equal(runtime.stemmerModule("ja", undefined), "ja");
 });
 
 test("Chinese, Japanese, Korean and Thai words are found", async () => {

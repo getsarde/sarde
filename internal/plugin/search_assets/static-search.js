@@ -195,16 +195,15 @@
 
   function loadIndex() {
     if (dbPromise) return dbPromise;
-    // Base language subtag ("pt-BR" -> "pt") names the stemmer module the
-    // build emitted for this lane; a missing module (a language without a
-    // stemmer) resolves to null and words are matched as written.
-    let langBase = (searchLang || "en").toLowerCase().split(/[-_]/)[0];
-    // Bokmal and Nynorsk share the Norwegian module.
-    if (langBase === "nb" || langBase === "nn") langBase = "no";
+    // A language without a stemmer module is not requested at all (a failed
+    // import logs a 404 even when caught): words are matched as written.
+    const langBase = stemmerModule(searchLang || "en", searchCfg.stemmers);
     dbPromise = Promise.all([
       import(_base + "/assets/vendor/orama/orama.esm.js"),
       fetch(_base + "/search-index." + (searchLang || "en") + ".json").then(function (r) { return r.json(); }),
-      import(_base + "/assets/vendor/orama/stemmers/" + langBase + ".js").catch(function () { return null; })
+      langBase
+        ? import(_base + "/assets/vendor/orama/stemmers/" + langBase + ".js").catch(function () { return null; })
+        : null
     ]).then(function (arr) {
       const orama = arr[0], docs = arr[1], langMod = arr[2];
       let stemmer = langMod && langMod.stemmer;
@@ -417,6 +416,19 @@
   // "deploy"), so a search for "deploy" missed every "deployment". Turning
   // the final "i" of a longer stem back into "y" makes the two agree. The
   // index and the queries must both use the wrapped stemmer.
+  // stemmerModule names the stemmer module of a site language: its base
+  // subtag ("pt-BR" -> "pt"), with Bokmal and Nynorsk sharing the Norwegian
+  // module, as searchLangBase does in the build. `available` is the build's
+  // list of modules that exist (pluginConfig.search.stemmers); a language
+  // outside it has none and gives "". A page without the list predates it,
+  // and the name is given for the import to be attempted.
+  function stemmerModule(lang, available) {
+    let base = lang.toLowerCase().split(/[-_]/)[0];
+    if (base === "nb" || base === "nn") base = "no";
+    if (Array.isArray(available) && available.indexOf(base) === -1) return "";
+    return base;
+  }
+
   function consistentStem(stem) {
     return function (word) {
       const s = stem(word);
