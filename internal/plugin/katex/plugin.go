@@ -4,14 +4,13 @@
 // The plugin copies the embedded vendor files (JS, CSS, fonts, init script)
 // under dist/assets/vendor/katex/ during BuildDone, and appends the relevant
 // <script>/<link> entries to RouteData.Scripts and RouteData.Styles during
-// BeforeRender — gated on a per-page detection that scans for class="math".
+// BeforeRender, gated on a per-page detection that scans for class="math".
 // Config key `plugins.config.katex.always: true` forces the assets onto every
 // page regardless of detection.
 //
-// The `assets/` directory is expected to contain the KaTeX distribution
-// (katex.min.js, katex.min.css, auto-render.min.js, init.js, fonts/*.woff2).
-// Files are placeholders by default — replace them with the real KaTeX
-// release before shipping.
+// The `assets/` directory holds the KaTeX 0.16.11 distribution (katex.min.js,
+// katex.min.css, auto-render.min.js, fonts/*.woff2) and Sarde's own init.js.
+// When the distribution is updated, update its entry in THIRD-PARTY-NOTICE.
 package katex
 
 import (

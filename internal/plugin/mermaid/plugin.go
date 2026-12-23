@@ -3,9 +3,9 @@
 // diagram (class="sarde-mermaid"). Config key `plugins.config.mermaid.always: true`
 // forces load on every page.
 //
-// The `assets/` directory is expected to contain the Mermaid distribution
-// (mermaid.min.js, init.js). Files are placeholders by default — replace
-// mermaid.min.js with the real Mermaid release before shipping.
+// The `assets/` directory holds the Mermaid 11.13.0 browser bundle
+// (mermaid.min.js) and Sarde's own init.js. When the bundle is updated, update
+// its entry in THIRD-PARTY-NOTICE.
 package mermaid
 
 import (

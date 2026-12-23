@@ -30,6 +30,7 @@ archives:
           - zip
     files:
       - src: LICENSE*
+      - src: THIRD-PARTY-NOTICE
       - src: README.md
 
 checksum:
