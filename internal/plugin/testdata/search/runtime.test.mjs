@@ -18,7 +18,7 @@ const runtime = new Function(
   `${source.slice(from, to)}\nreturn { createTokenizer, consistentStem, foldAccents, searchPages, swapVariants };`,
 )();
 const orama = await import(new URL("orama.esm.js", assets));
-const schema = new Function(`return ${source.match(/var schema = (\{[^}]*\});/)[1]}`)();
+const schema = new Function(`return ${source.match(/(?:var|let|const) schema = (\{[^}]*\});/)[1]}`)();
 
 // site builds an index of pages given as [title, text, headings?] and
 // returns a function that searches it and gives the titles found, best first.
