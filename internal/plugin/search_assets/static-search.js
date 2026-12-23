@@ -495,6 +495,9 @@
   // as in "var_dump", "box-shadow" and "astro.config.mjs".
   var NAME_BREAK = /[^\p{L}\p{N}\p{M}_.\-]+/u;
   var NAME_EDGES = /^[_.\-]+|[_.\-]+$/g;
+  // The middle dot inside a word, as in the Catalan "instal(dot)lacio". It is
+  // part of the spelling, not a break between two words.
+  var MIDDLE_DOT = /(\p{L})\u00b7(?=\p{L})/gu;
   var LATIN = /\p{Script=Latin}/u;
   var MARKS = /\p{M}/gu;
   // Scripts written without spaces between words. Text in them is split by
@@ -558,7 +561,7 @@
     // a name made of several words, such as "var_dump", gives: "parts" its
     // words, "both" its words and then the name, "whole" the name alone.
     function split(text, names) {
-      var lower = text.toLowerCase();
+      var lower = text.toLowerCase().replace(MIDDLE_DOT, "$1");
       var parts = [lower];
       if (segmenter && UNSPACED.test(lower)) {
         parts = [];

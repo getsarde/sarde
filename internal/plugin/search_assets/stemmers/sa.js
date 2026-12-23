@@ -1,5 +1,5 @@
 /**
- * Vendored for Sarde from jsDelivr (MIT licensed).
+ * Vendored for Sarde from jsDelivr (Apache-2.0 licensed).
  * Sources: /npm/@orama/stemmers@3.1.18/dist/sk.js
  *          /npm/@orama/stopwords@3.1.18/dist/sk.js
  * Exports: stemmer(word), language, stopwords.

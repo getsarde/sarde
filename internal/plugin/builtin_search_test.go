@@ -432,6 +432,11 @@ func TestSearch_StemmersCopiedPerLanguageLane(t *testing.T) {
 				PageI18n:     engine.PageI18n{Lang: "nb"},
 			},
 			{
+				PageIdentity: engine.PageIdentity{Title: "Catalan", RelPermalink: "/ca/pagina/", Permalink: "/ca/pagina/"},
+				PageContent:  engine.PageContent{Content: template.HTML("<p>hola</p>")},
+				PageI18n:     engine.PageI18n{Lang: "ca"},
+			},
+			{
 				PageIdentity: engine.PageIdentity{Title: "Ukrainian", RelPermalink: "/uk/page/", Permalink: "/uk/page/"},
 				PageContent:  engine.PageContent{Content: template.HTML("<p>pryvit</p>")},
 				PageI18n:     engine.PageI18n{Lang: "uk"},
@@ -449,10 +454,10 @@ func TestSearch_StemmersCopiedPerLanguageLane(t *testing.T) {
 		t.Fatalf("searchBuildDone: %v", err)
 	}
 
-	// Lanes en, pt-BR, nb and uk have vendored stemmers (en.js, pt.js via
-	// base subtag, no.js for Bokmal, uk.js); tlh has none and must not fail
+	// Lanes en, pt-BR, nb, uk and ca have vendored stemmers (en.js, pt.js via
+	// base subtag, no.js for Bokmal, uk.js, ca.js); tlh has none and must not fail
 	// the build.
-	for _, rel := range []string{"assets/vendor/orama/stemmers/en.js", "assets/vendor/orama/stemmers/pt.js", "assets/vendor/orama/stemmers/no.js", "assets/vendor/orama/stemmers/uk.js"} {
+	for _, rel := range []string{"assets/vendor/orama/stemmers/en.js", "assets/vendor/orama/stemmers/pt.js", "assets/vendor/orama/stemmers/no.js", "assets/vendor/orama/stemmers/uk.js", "assets/vendor/orama/stemmers/ca.js"} {
 		if _, err := readTestFile(outDir, rel); err != nil {
 			t.Errorf("missing %s: %v", rel, err)
 		}

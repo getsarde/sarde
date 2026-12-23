@@ -12,7 +12,7 @@ Notable changes to Sarde, grouped by release. Bug fixes, new features, and break
 ### Added
 
 - **Search in Chinese, Japanese, Thai and other languages written without spaces:** a query found nothing in these languages, because search split text at spaces. It now splits it into words with the browser's `Intl.Segmenter`. See [Search](/guides/search/#language-support).
-- **Word forms in 14 more languages:** search matches the forms of a word (plural, conjugated) in Armenian, Bulgarian, Greek, Hindi, Hungarian, Indonesian, Irish, Lithuanian, Nepali, Romanian, Sanskrit, Serbian, Tamil and Ukrainian, as it does in the 14 languages it already covered. Bokmål (`nb`) and Nynorsk (`nn`) sites use the Norwegian rules; they had none.
+- **Word forms in 16 more languages:** search matches the forms of a word (plural, conjugated) in Armenian, Bulgarian, Catalan, Greek, Hindi, Hungarian, Indonesian, Irish, Lithuanian, Nepali, Polish, Romanian, Sanskrit, Serbian, Tamil and Ukrainian, as it does in the 14 languages it already covered. Bokmål (`nb`) and Nynorsk (`nn`) sites use the Norwegian rules; they had none. See [Search](/guides/search/#language-support).
 - **Search finds names by their parts:** a name such as `max_content_length`, `box-shadow` or `astro.config.mjs` was one word, found only from its beginning. Searching `content` or `shadow` now finds it too. Searching the whole name still lists only the pages that contain it.
 
 ### Changed

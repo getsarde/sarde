@@ -114,6 +114,40 @@ test("Portuguese: accents are optional", async () => {
   });
 });
 
+test("Catalan: word forms match and accents are optional", async () => {
+  const search = await site("ca", [
+    ["Configuració", "Les configuracions del lloc. Cal abdicar."],
+    ["Llibres", "Una altra pàgina sobre gorres.", ["Instal·lació"]],
+  ]);
+  await finds(search, {
+    "instal·lació": "Llibres",
+    installacio: "Llibres",
+    instalacio: "Llibres",
+    configuració: "Configuració",
+    configuracio: "Configuració",
+    configurar: "Configuració",
+    abdicat: "Configuració",
+    gorra: "Llibres",
+    pagina: "Llibres",
+  });
+});
+
+test("Polish: word forms match and accents are optional", async () => {
+  const search = await site("pl", [
+    ["Aktualizacja", "Aktualne wersje i książki o kwietniu."],
+    ["Łódź", "Miasto w Polsce."],
+  ]);
+  await finds(search, {
+    aktualizacji: "Aktualizacja",
+    aktualizację: "Aktualizacja",
+    aktualnych: "Aktualizacja",
+    książka: "Aktualizacja",
+    ksiazki: "Aktualizacja",
+    kwietnia: "Aktualizacja",
+    lodz: "Łódź",
+  });
+});
+
 test("German: sharp s, umlauts and words inside compound titles", async () => {
   const search = await site("de", [
     ["Benutzeroberfläche", "Hier finden Sie alle Schaltflächen."],
@@ -131,12 +165,12 @@ test("German: sharp s, umlauts and words inside compound titles", async () => {
   });
 });
 
-test("Polish: a language without a stemmer still folds accents", async () => {
-  const search = await site("pl", [
-    ["Łódź", "Miasto w Polsce."],
-    ["Kraków", "Inne miasto."],
+test("Czech: a language without a stemmer still folds accents", async () => {
+  const search = await site("cs", [
+    ["Příručka", "Návod k použití."],
+    ["Česká republika", "Jiná stránka."],
   ]);
-  await finds(search, { lodz: "Łódź", krakow: "Kraków", łódź: "Łódź" });
+  await finds(search, { prirucka: "Příručka", příručka: "Příručka", ceska: "Česká republika" });
 });
 
 test("Chinese, Japanese, Korean and Thai words are found", async () => {
