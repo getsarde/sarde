@@ -1,7 +1,8 @@
 ---
-title: Internationalization
+title: "Internationalization (i18n)"
 description: "Configure multi-language sites with localized URLs, fallback pages, and a language switcher"
 sidebar:
+  label: Internationalization
   order: 18
 ---
 
