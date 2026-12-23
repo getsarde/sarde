@@ -274,3 +274,79 @@ func TestTransform_DescriptionInferred(t *testing.T) {
 		})
 	}
 }
+
+func TestExtractDescription_PlainText(t *testing.T) {
+	tests := []struct {
+		name, markdown, want string
+	}{
+		{"strong asterisks", "**Cross-Origin Resource Sharing** (CORS) is a mechanism.", "Cross-Origin Resource Sharing (CORS) is a mechanism."},
+		{"strong underscores", "__Bold__ text.", "Bold text."},
+		{"emphasis", "An *important* and _subtle_ point.", "An important and subtle point."},
+		{"code span", "Call `var_dump()` to inspect.", "Call var_dump() to inspect."},
+		{"code span keeps markers inside", "Write `**bold**` for bold.", "Write **bold** for bold."},
+		{"link", "Read the [install guide](/docs/install/) first.", "Read the install guide first."},
+		{"link with emphasis", "See [**the** guide](https://example.com \"Title\").", "See the guide."},
+		{"autolink", "Visit <https://example.com> today.", "Visit https://example.com today."},
+		{"strikethrough", "This is ~~old~~ new.", "This is old new."},
+		{"backslash escapes", `Use \*literal\* stars.`, "Use *literal* stars."},
+		{"snake case name", "Set max_content_length and post_max_size.", "Set max_content_length and post_max_size."},
+		{"lone asterisk", "Compute 2 * 3 * 4.", "Compute 2 * 3 * 4."},
+		{"entities", "Tom &amp; Jerry &copy; &#169;.", "Tom & Jerry \u00a9 \u00a9."},
+		{"inline html", "Press <kbd>Ctrl</kbd> + <kbd>K</kbd>.", "Press Ctrl + K."},
+		{"image in prose", "Before ![logo](a.png) after **this**.", "Before after this."},
+		{"wrapped lines", "First **line**\ncontinues `here`.", "First line continues here."},
+		{"plain", "Nothing to strip here.", "Nothing to strip here."},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := extractDescription(tt.markdown, 160); got != tt.want {
+				t.Errorf("extractDescription = %q, want %q", got, tt.want)
+			}
+			if got := extractSummary(tt.markdown, 70); got != tt.want {
+				t.Errorf("extractSummary = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// The limits count the text a reader sees, not the Markdown markers.
+func TestExtractDescription_TruncatesAfterStripping(t *testing.T) {
+	markdown := "**aaaa** **bbbb** **cccc**"
+	if got, want := extractDescription(markdown, 14), "aaaa bbbb cccc"; got != want {
+		t.Errorf("extractDescription = %q, want %q", got, want)
+	}
+	if got, want := extractDescription(markdown, 12), "aaaa bbbb..."; got != want {
+		t.Errorf("extractDescription = %q, want %q", got, want)
+	}
+	if got, want := extractSummary("**one** `two` [three](/x/) four", 3), "one two three..."; got != want {
+		t.Errorf("extractSummary = %q, want %q", got, want)
+	}
+}
+
+// Summary is HTML: an inferred one must show a tag named in a code span as
+// text. Description stays plain, for consumers that escape it themselves.
+func TestTransform_InferredSummaryIsEscaped(t *testing.T) {
+	page := &engine.Page{
+		PageContent: engine.PageContent{RawContent: "Wrap it in a `<div>` & **go**.\n"},
+	}
+	(&Transformer{SummaryLength: 70}).Transform(page)
+
+	if want := "Wrap it in a <div> & go."; page.Description != want {
+		t.Errorf("Description = %q, want %q", page.Description, want)
+	}
+	if want := template.HTML("Wrap it in a &lt;div&gt; &amp; go."); page.Summary != want {
+		t.Errorf("Summary = %q, want %q", page.Summary, want)
+	}
+}
+
+func TestTransform_FrontmatterDescriptionSummaryAsWritten(t *testing.T) {
+	page := &engine.Page{
+		PageContent: engine.PageContent{RawContent: "Body.\n"},
+		PageMeta:    engine.PageMeta{Description: "A <em>hand-written</em> **one**."},
+	}
+	(&Transformer{SummaryLength: 70}).Transform(page)
+
+	if want := template.HTML("A <em>hand-written</em> **one**."); page.Summary != want {
+		t.Errorf("Summary = %q, want %q", page.Summary, want)
+	}
+}

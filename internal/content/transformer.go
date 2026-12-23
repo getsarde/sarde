@@ -1,6 +1,7 @@
 package content
 
 import (
+	"html"
 	"html/template"
 	"math"
 	"regexp"
@@ -38,16 +39,22 @@ func (t *Transformer) Transform(page *engine.Page) error {
 		page.DescriptionInferred = page.Description != ""
 	}
 
-	// Summary: description → first paragraph → truncated content
+	// Summary: description → first paragraph → truncated content. Summary is
+	// HTML and an inferred text is plain, so the text is escaped: a paragraph
+	// naming `<div>` in a code span must show the tag, not emit one. A
+	// description from frontmatter is passed as written.
 	if page.Summary == "" {
-		if page.Description != "" {
+		switch {
+		case page.DescriptionInferred:
+			page.Summary = template.HTML(html.EscapeString(page.Description))
+		case page.Description != "":
 			page.Summary = template.HTML(page.Description)
-		} else {
+		default:
 			summaryLen := t.SummaryLength
 			if summaryLen <= 0 {
 				summaryLen = 70
 			}
-			page.Summary = template.HTML(extractSummary(page.RawContent, summaryLen))
+			page.Summary = template.HTML(html.EscapeString(extractSummary(page.RawContent, summaryLen)))
 		}
 	}
 
@@ -70,7 +77,8 @@ var directiveOpenRe = regexp.MustCompile(`^:{3,}\s*[\w-]`)
 // that kept one would show the image, or its raw Markdown, as text.
 var inlineImageRe = regexp.MustCompile(`\[?!\[[^\]]*\]\([^)]*\)(?:\]\([^)]*\))?`)
 
-// firstProseParagraph extracts the first prose paragraph from raw markdown.
+// firstProseParagraph extracts the first prose paragraph from raw markdown,
+// as plain text (see plainInline).
 // It skips headings, frontmatter-like "---" lines, HTML block lines, fenced
 // code blocks, and directive container blocks. Directives nest with the same
 // fence length (":::card-grid" containing ":::card", both closed by a bare
@@ -126,7 +134,7 @@ func firstProseParagraph(markdown string) string {
 		inPara = true
 	}
 
-	return para.String()
+	return plainInline(para.String())
 }
 
 // extractSummary extracts the first prose paragraph from markdown, truncated

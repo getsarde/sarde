@@ -89,7 +89,7 @@ A value that is neither empty nor a recognized date is an error, and the build r
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `draft` | bool | `false` | Mark the page as a draft. Drafts are excluded from builds unless `build.drafts` is enabled. |
-| `description` | string | inferred | Page description for meta tags and feeds. Auto-derived from the first prose paragraph (truncated to 160 characters) if not set; code fences, directive blocks (including nested ones), and lines that hold only images are skipped, and an image inside the paragraph is dropped. An inferred description is used for meta tags, search, and listings, but is not shown under the page title. |
+| `description` | string | inferred | Page description for meta tags and feeds. Auto-derived from the first prose paragraph (truncated to 160 characters) if not set; code fences, directive blocks (including nested ones), and lines that hold only images are skipped, and an image inside the paragraph is dropped. The paragraph is reduced to plain text: `**bold**` gives `bold`, `` `code` `` gives `code`, and a link keeps its text. An inferred description is used for meta tags, search, and listings, but is not shown under the page title. |
 | `image` | string | - | Featured image path for social cards, Open Graph tags, blog covers, and list cards. A relative path, such as `cover.jpg`, is read from the page's folder. |
 | `summary` | string | inferred | Page summary. Falls back to `description`, then to the first paragraph truncated to [`content.summary_length`](/reference/configuration/content/#content) words. |
 | `render` | bool | - | Whether to render this page. Treated as `true` when unset. Set to `false` to process the page in the content pipeline without generating an output file. |
@@ -358,7 +358,7 @@ Sarde fills in missing frontmatter fields automatically. Frontmatter values alwa
 | `date` | Frontmatter, then `YYYY-MM-DD` filename prefix, then file modification time |
 | `updated` | Frontmatter, then git commit date or file modification time (per [`build.last_updated`](/reference/configuration/build-and-output/#build) strategy) |
 | `sidebar.order` | Frontmatter, then numeric filename prefix |
-| `description` | Frontmatter, then first prose paragraph of content (truncated to 160 characters; code fences, directive blocks, and image-only lines are skipped) |
+| `description` | Frontmatter, then first prose paragraph of content (as plain text, truncated to 160 characters; code fences, directive blocks, and image-only lines are skipped) |
 | `summary` | Frontmatter, then `description`, then first prose paragraph (truncated to [`content.summary_length`](/reference/configuration/content/#content) words; same skipping) |
 
 ### Filename patterns
