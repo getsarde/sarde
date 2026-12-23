@@ -32,11 +32,14 @@ Pages are ordered by relevance:
 A query of several words lists the pages that contain every word. Searching `separate type` lists the pages that have both words, not every page that says "type":
 
 - Pages that have the words next to each other, as in "a separate type", come first.
-- Pages where one section contains every word come next, then pages that contain the words across their title and sections.
-- Under such a page, only the sections that contain every word are listed.
+- Pages that have the words close together, within a sentence or two, come next.
+- Then come the pages where one section contains every word, and last the pages that contain the words across their title and sections.
+- Under a page where a section contains every word, only those sections are listed.
 - When no page contains every word, the pages that contain some of them are listed, those with the most words first.
 
-Words such as "the" and "for" do not count, and neither does the order of the words or their form: `types separated` finds the same pages. Each word of the query is highlighted in the results, and a snippet shows the place where the words are closest together. A query of more than five words lists every page that contains one of them.
+Words such as "the" and "is" do not count as words a page must contain, and neither does the order of the words or their form: `types separated` finds the same pages.
+
+A page that has the query exactly as typed comes before the others, common words included. Searching `one is` lists the page that says "the last one is missing" first, then the other pages that say "one". A query made only of common words, such as `it is`, finds the pages that have those words together. Each word of the query is highlighted in the results. A snippet shows the place where the words are closest together. When they are too far apart for one snippet, it quotes each place, separated by `...`. A query of more than five words lists every page that contains one of them.
 
 Search looks for misspellings only when fewer than five pages match the query as typed, and lists those pages last. It accepts one wrong, missing or extra letter, or two neighbouring letters swapped, in words of four or more letters. Searching `fronmatter` or `frontmattre` still finds the frontmatter pages.
 

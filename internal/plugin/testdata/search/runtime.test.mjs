@@ -15,7 +15,7 @@ const from = source.indexOf("// --- ranking:");
 const to = source.indexOf("// --- end ranking ---");
 assert.ok(from > 0 && to > from, "ranking block not found in static-search.js");
 const runtime = new Function(
-  `${source.slice(from, to)}\nreturn { bestWindow, createTokenizer, consistentStem, foldAccents, matchSpans, searchPages, stemmerModule, swapVariants };`,
+  `${source.slice(from, to)}\nreturn { bestWindow, createTokenizer, consistentStem, foldAccents, matchSpans, searchPages, snippetWindows, stemmerModule, swapVariants };`,
 )();
 const orama = await import(new URL("orama.esm.js", assets));
 const schema = new Function(`return ${source.match(/(?:var|let|const) schema = (\{[^}]*\});/)[1]}`)();
@@ -403,4 +403,101 @@ test("a snippet is taken where the most words of the query are, closest together
   const first = runtime.bestWindow(runtime.matchSpans(text, "type", en), 120);
   assert.equal(first.start, text.indexOf("type"));
   assert.equal(runtime.bestWindow(runtime.matchSpans(text, "zebra", en), 120), null);
+});
+
+test("several words: pages are ordered by how close together the words are", async () => {
+  const filler = "Nothing to see in this sentence at all. ".repeat(6);
+  const search = await site("en", [
+    // Far apart in one section, and many sections that repeat one word.
+    ["Types", "About types.", [
+      ["Apart", `The result of this script is printed. ${filler}Each value has a type.`],
+      ["One", "A type."], ["Two", "A type again."], ["Three", "Another type."],
+    ]],
+    // Close together: one snippet shows both words.
+    ["Operators", "About operators.", [["Division", "10 divided by 4 is not a whole number, so the result is a float type."]]],
+    // Next to each other.
+    ["Functions", "About functions.", [["Return values", "Declare the result type after the parameters."]]],
+    // Across the page: the title has one word and a section the other.
+    ["Results", "About output.", [["Kinds", "Each kind is a type."], ["Other", "Nothing."], ["More", "A type."]]],
+  ]);
+  const groups = await search.groups("result type");
+  assert.deepEqual(groups.slice(0, 3), [
+    ["Functions", ["Return values"]],
+    ["Operators", ["Division"]],
+    ["Types", ["Apart"]],
+  ]);
+  assert.equal(groups.length, 4);
+  assert.equal(groups[3][0], "Results");
+  assert.deepEqual(groups[3][1].sort(), ["Kinds", "More"]);
+});
+
+test("several words: the first sections of a page show the most different words", async () => {
+  const search = await site("en", [
+    ["Guide", "A long guide.", [
+      ["Alpha one", "alpha alpha alpha alpha"],
+      ["Alpha two", "alpha alpha alpha"],
+      ["Alpha three", "alpha alpha"],
+      ["Beta", "beta"],
+      ["Gamma", "gamma"],
+    ]],
+  ]);
+  const [[, sections]] = await search.groups("alpha beta gamma");
+  assert.deepEqual(sections.slice(0, 3).sort(), ["Alpha one", "Beta", "Gamma"]);
+  assert.equal(sections.length, 5);
+});
+
+test("a snippet quotes each place when the words of the query are far apart", async () => {
+  const en = await tokenizerFor("en");
+  const filler = "Nothing to see in this sentence at all. ".repeat(6);
+  const text = `The result of this script is printed. ${filler}Each value has a type.`;
+  const spans = runtime.matchSpans(text, "result type", en);
+  const windows = runtime.snippetWindows(spans, text.length, 120);
+  assert.equal(windows.length, 2);
+  assert.match(text.slice(windows[0].start, windows[0].end), /result/);
+  assert.match(text.slice(windows[1].start, windows[1].end), /type/);
+  assert.ok(windows.every((w) => w.end - w.start <= 60));
+
+  // Close enough: one place shows both words.
+  const near = "10 divided by 4 is not a whole number, so the result is a float type.";
+  assert.equal(runtime.snippetWindows(runtime.matchSpans(near, "result type", en), near.length, 120).length, 1);
+  // One word: one place, the first.
+  const one = runtime.snippetWindows(runtime.matchSpans(text, "type", en), text.length, 120);
+  assert.equal(one.length, 1);
+  assert.ok(one[0].start <= text.indexOf("type") && one[0].end >= text.indexOf("type") + 4);
+  assert.deepEqual(runtime.snippetWindows(runtime.matchSpans(text, "zebra", en), text.length, 120), []);
+});
+
+// "is", "it" and "the" are stop words: the search engine looks for "one"
+// alone, and for nothing at all in "it is the".
+test("the query as typed comes first, stop words included", async () => {
+  const search = await site("en", [
+    ["Operators", "One operator after another. One more. Only one. One by one.", [
+      ["Arithmetic", "Add one to a number, one at a time."],
+      ["Comparison", "Compare one value with another one."],
+    ]],
+    ["Data types", "Every value has a type.", [
+      ["Strings", "Text in quotes."],
+      ["Output", "The first three values look identical, and the last one is missing."],
+    ]],
+    ["Conditions", "Run code when a condition is true.", [["Else", "If it is the weekend, rest."]]],
+    ["Loops", "Repeat a block.", [["While", "One loop."]]],
+    ["Syntax", "Statements.", [["Tags", "Each one ends with a semicolon."]]],
+    ["Null", "Nothing.", [["Check", "Only one check."]]],
+  ]);
+  const groups = await search.groups("one is");
+  assert.deepEqual(groups[0], ["Data types", ["Output"]]);
+  // The other pages that say "one" are still listed.
+  assert.equal(groups.length, 5);
+  // A phrase made only of stop words is looked for in the text.
+  assert.deepEqual(await search.groups("it is the"), [["Conditions", ["Else"]]]);
+  assert.deepEqual(await search("to be"), []);
+
+  const en = await tokenizerFor("en");
+  // The phrase is highlighted whole; "is" and "on" alone are not.
+  assert.equal(marked("On Monday the last one is missing. This is one.", "one is", en), "On Monday the last [one is] missing. This is [one].");
+  assert.equal(marked("One, is it? Someone is here. One isolated case.", "one is", en), "[One, is] it? Someone is here. [One isolated] case.");
+  // The snippet quotes the place that has the phrase, not the first "one".
+  const text = `One operator after another. ${"Nothing to see in this sentence at all. ".repeat(5)}The last one is missing.`;
+  const [win] = runtime.snippetWindows(runtime.matchSpans(text, "one is", en), text.length, 120);
+  assert.match(text.slice(win.start, win.end), /one is missing/);
 });
