@@ -26,7 +26,8 @@ Type a query to see results. Each page that matches appears once, with its best-
 Pages are ordered by relevance:
 
 - A page whose title contains the query as typed comes before pages that only mention it.
-- A page that contains every word of the query as a whole word comes before pages that match part of a longer word. Searching `cors` ranks pages about CORS above pages about `corner-shape`.
+- A page that contains every word of the query as a whole word comes before pages that match part of a longer word. Searching `cors` ranks pages about CORS above pages about `corner-shape`. Letter case and word form do not matter: `cors` counts on a page that writes "CORS", and `deploy` on a page that says "deploying".
+- A page titled with the query comes before the pages filed under it. Searching `cors` ranks a guide at `/guides/cors/` above the pages at `/guides/cors/errors/`.
 - A page with several matching sections ranks above a page with one.
 
 A query of several words lists the pages that contain every word. Searching `separate type` lists the pages that have both words, not every page that says "type":

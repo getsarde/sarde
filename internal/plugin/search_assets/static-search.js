@@ -413,6 +413,12 @@
   // Otherwise, a page whose title contains every word of a query of two or
   // more words scores this many times higher.
   const TITLE_TERMS_BOOST = 2;
+  // A page whose title has every query word, and whose URL is the beginning
+  // of the URL of another page found, scores this many times higher: the
+  // guide to a subject comes before the shorter pages filed under it. A
+  // chapter index that only lists its pages is not titled with the query
+  // and gets nothing.
+  const PARENT_BOOST = 1.5;
   // Typo matches are looked for only when fewer pages than this match the
   // query as typed, and they are listed after those pages.
   const FUZZY_BELOW = 5;
@@ -597,6 +603,8 @@
 
     // True while a query is being tokenized (see asQuery).
     let forQuery = false;
+    // The tokens of the query of a whole-word search (see asWholeWords).
+    let forced = null;
 
     // split returns the lower-case words of text, in order. names says what
     // a name made of several words, such as "var_dump", gives: "parts" its
@@ -697,6 +705,7 @@
 
     function tokenize(text) {
       if (typeof text !== "string") return [text];
+      if (forced && text === "") return forced;
       const tokens = new Set();
       split(text, forQuery ? "whole" : "both").forEach(function (word) {
         if (stopwords.has(word)) return;
@@ -719,6 +728,34 @@
         try {
           return search();
         } finally {
+          forQuery = false;
+        }
+      },
+      // asWholeWords runs search, a function that starts an Orama search
+      // with the "exact" option and an empty term, for the words of query as
+      // whole words. With "exact", Orama keeps the documents that have each
+      // token of the query as a token of their own, not as the beginning of
+      // a longer one. Tokens are in lower case, without accents and stemmed,
+      // so that is a whole word in any letter case, any script and any of
+      // its forms: "cors" counts on a page that writes "CORS", and "deploy"
+      // on one that says "deploying".
+      //
+      // The term is empty because, given one, Orama also tests the text of
+      // each document against it with a regular expression, in the letter
+      // case of the query and at ASCII word boundaries. Given none, it still
+      // asks the tokenizer for the tokens of the term, and gets those of
+      // query. Both are how the vendored Orama 3.1.18 behaves; the runtime
+      // tests check them. It returns null, without searching, when the query
+      // has no token, as when it holds only stop words.
+      asWholeWords: function (query, search) {
+        forQuery = true;
+        try {
+          const tokens = tokenize(query);
+          if (!tokens.length) return null;
+          forced = tokens;
+          return search();
+        } finally {
+          forced = null;
           forQuery = false;
         }
       },
@@ -794,23 +831,33 @@
   // rankGroups re-scores page groups by how closely they match the query as
   // typed, then orders them. exactUrls holds the pages with every query word
   // as a whole word. The title tests use the query before stop words are
-  // dropped, which is what finds a page titled "x is not a function".
+  // dropped, which is what finds a page titled "x is not a function". A
+  // page in exactUrls whose title has every query word, and whose URL begins
+  // the URL of another page found, is the parent of that page and scores
+  // higher (see PARENT_BOOST).
   function rankGroups(groups, exactUrls, query, tokenizer) {
     const words = tokenizer.words(query);
     const phrase = words.join(" ");
     const typed = tokenizer.fold(query);
+    // In the sorted URLs, the pages under a page come right after it.
+    const urls = groups.map(function (g) { return g.url; }).sort();
+    const at = {};
+    urls.forEach(function (url, i) { at[url] = i; });
     groups.forEach(function (g) {
       let factor = exactUrls[g.url] ? EXACT_BOOST : 1;
       const titleWords = tokenizer.words(g.page.title);
+      const inTitle = {};
+      titleWords.forEach(function (w) { inTitle[w] = true; });
+      const titled = words.length > 0 && words.every(function (w) { return inTitle[w] === true; });
       if (phrase && (" " + titleWords.join(" ") + " ").indexOf(" " + phrase + " ") !== -1) {
         factor *= TITLE_PHRASE_BOOST;
       } else if (typed && (" " + tokenizer.fold(g.page.title)).indexOf(" " + typed) !== -1) {
         factor *= TITLE_PREFIX_BOOST;
-      } else if (words.length > 1) {
-        const inTitle = {};
-        titleWords.forEach(function (w) { inTitle[w] = true; });
-        if (words.every(function (w) { return inTitle[w] === true; })) factor *= TITLE_TERMS_BOOST;
+      } else if (words.length > 1 && titled) {
+        factor *= TITLE_TERMS_BOOST;
       }
+      const next = urls[at[g.url] + 1];
+      if (titled && exactUrls[g.url] && next !== undefined && next.indexOf(g.url) === 0) factor *= PARENT_BOOST;
       g.score *= factor;
     });
     groups.sort(function (a, b) { return (b.score - a.score) || (a.order - b.order); });
@@ -1297,12 +1344,9 @@
   // index holds the page documents by URL (pages) and the heading documents
   // (headings). Two queries always run: a broad one (whole words and word
   // beginnings, any query word), which gives the pages and their base
-  // scores, and a strict one (whole words, every query word), which says
-  // which pages rankGroups boosts. Orama's "exact" option also requires the
-  // page text to hold the query words in the letter case of the query, at
-  // ASCII word boundaries: "cors" does not count on a page that only writes
-  // "CORS", and a word that starts or ends with an accented letter never
-  // counts. Those pages are still found; they miss this one boost.
+  // scores, and a strict one (whole words, every query word in one
+  // document), which says which pages rankGroups boosts (see the
+  // tokenizer's asWholeWords).
   //
   // A query of several words also runs one search per word, to learn which
   // words each page holds. When some pages hold every word, they are the
@@ -1332,7 +1376,9 @@
     const phrase = phrasePattern(term);
     return Promise.all([
       run(term, { tolerance: 0 }),
-      run(term, { exact: true, tolerance: 0, threshold: 0 }),
+      Promise.resolve(tokenizer.asWholeWords(term, function () {
+        return orama.search(db, buildSearchOpts("", filters, { exact: true, tolerance: 0, threshold: 0 }));
+      })).then(function (res) { return groupHits(res && res.hits ? res.hits : [], index.pages); }),
       Promise.all(terms.map(function (word) { return hits(word, { tolerance: 0 }); }))
     ]).then(function (found) {
       const exactUrls = {};

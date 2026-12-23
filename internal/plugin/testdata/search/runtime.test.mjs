@@ -33,8 +33,9 @@ async function tokenizerFor(lang) {
   return runtime.createTokenizer(lang, language);
 }
 
-// site builds an index of pages given as [title, text, headings?], where a
-// heading is its title or [title, text]. It returns a function that searches
+// site builds an index of pages given as [title, text, headings?, url?],
+// where a heading is its title or [title, text] and the URL is /p0/, /p1/
+// and so on when not given. It returns a function that searches
 // the index and gives the titles found, best first. The function's groups
 // property gives each page found with the titles of the sections listed
 // under it, as [title, [section, ...]].
@@ -43,8 +44,8 @@ async function site(lang, pages) {
   const db = orama.create({ schema, components: { tokenizer: tokenizer.orama } });
   const index = { pages: {}, headings: [] };
   const docs = [];
-  pages.forEach(([title, content, headings = []], i) => {
-    const url = `/p${i}/`;
+  pages.forEach(([title, content, headings = [], address], i) => {
+    const url = address || `/p${i}/`;
     index.pages[url] = { id: url, url, title, content, kind: "page" };
     docs.push(index.pages[url]);
     headings.forEach((heading, n) => {
@@ -500,4 +501,69 @@ test("the query as typed comes first, stop words included", async () => {
   const text = `One operator after another. ${"Nothing to see in this sentence at all. ".repeat(5)}The last one is missing.`;
   const [win] = runtime.snippetWindows(runtime.matchSpans(text, "one is", en), text.length, 120);
   assert.match(text.slice(win.start, win.end), /one is missing/);
+});
+
+// Pages that do not hold the words searched for: they make a word that is on
+// one page rarer than a word that is on two, as on a real site.
+const fillers = Array.from({ length: 20 }, (_, i) => [`Filler ${i}`, "Nothing about the subject on this page."]);
+
+test("a whole word counts in any letter case, and in any of its forms", async () => {
+  const search = await site("en", [
+    ["Garments", "Tailors apply corsets to dresses between fittings."],
+    ["Upper", "Browsers apply CORS to requests between origins."],
+    ["Lower", "Browsers apply cors to requests between origins."],
+    ...fillers,
+  ]);
+  // "corsets" only begins with the query, and it is on one page where the
+  // query is on two, so its page comes first unless the pages with the whole
+  // word are boosted. This also checks what asWholeWords needs from Orama:
+  // without the tokens it passes, or with Orama's test of the text, one of
+  // the two pages loses the boost and falls behind "Garments".
+  for (const query of ["cors", "CORS", "Cors"]) {
+    const found = await search(query);
+    assert.deepEqual(found.slice(0, 2).sort(), ["Lower", "Upper"], `query "${query}"`);
+    assert.equal(found[2], "Garments", `query "${query}"`);
+  }
+
+  const forms = await site("en", [
+    ["Patience", "Reading the testament before each release."],
+    ["Builds", "Testing the build before each release."],
+    ["Checks", "Tested the build before each release."],
+    ...fillers,
+  ]);
+  const tests = await forms("test");
+  assert.deepEqual(tests.slice(0, 2).sort(), ["Builds", "Checks"]);
+  assert.equal(tests[2], "Patience");
+
+  // A word that begins with an accented letter.
+  const fr = await site("fr", [
+    ["Rentrée", "Un écolier arrive dans le quartier."],
+    ["Quartier", "Une école ouvre dans le quartier."],
+    ["Ville", "Cette école ferme dans le quartier."],
+    ...fillers,
+  ]);
+  for (const query of ["école", "ecole", "École"]) {
+    const found = await fr(query);
+    assert.deepEqual(found.slice(0, 2).sort(), ["Quartier", "Ville"], `query "${query}"`);
+    assert.equal(found[2], "Rentrée", `query "${query}"`);
+  }
+});
+
+test("a page titled with the query comes before the pages filed under it", async () => {
+  const guide = ["Cross-Origin Resource Sharing (CORS)", "How CORS relaxes the same-origin policy."];
+  const pages = (urls) => [
+    [...guide, [], urls[0]],
+    ["Reason: CORS request failed", "Why a CORS request fails in the network.", [], urls[1]],
+    ["Reason: CORS preflight failed", "Why a CORS preflight request fails.", [], urls[2]],
+    ["Guides", "Guides to HTTP: CORS, caching and cookies. CORS comes first.", [], urls[3]],
+    ...fillers,
+  ];
+  // The same pages side by side: a page about one error leads.
+  const flat = await site("en", pages(["/cors/", "/cors-request/", "/cors-preflight/", "/guides/"]));
+  assert.notEqual((await flat("cors"))[0], guide[0]);
+  // Filed under the guide: the guide leads. "Guides" is above all three and
+  // names CORS, but it is not titled with it, so it is not moved up.
+  const nested = await site("en", pages(["/guides/cors/", "/guides/cors/request/", "/guides/cors/preflight/", "/guides/"]));
+  assert.equal((await nested("cors"))[0], guide[0]);
+  assert.deepEqual((await nested("cors")).slice(1), (await flat("cors")).filter((title) => title !== guide[0]));
 });
