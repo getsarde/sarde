@@ -15,14 +15,13 @@ const from = source.indexOf("// --- ranking:");
 const to = source.indexOf("// --- end ranking ---");
 assert.ok(from > 0 && to > from, "ranking block not found in static-search.js");
 const runtime = new Function(
-  `${source.slice(from, to)}\nreturn { createTokenizer, consistentStem, foldAccents, searchPages, stemmerModule, swapVariants };`,
+  `${source.slice(from, to)}\nreturn { bestWindow, createTokenizer, consistentStem, foldAccents, matchSpans, searchPages, stemmerModule, swapVariants };`,
 )();
 const orama = await import(new URL("orama.esm.js", assets));
 const schema = new Function(`return ${source.match(/(?:var|let|const) schema = (\{[^}]*\});/)[1]}`)();
 
-// site builds an index of pages given as [title, text, headings?] and
-// returns a function that searches it and gives the titles found, best first.
-async function site(lang, pages) {
+// tokenizerFor makes the tokenizer of a language, as a built site does.
+async function tokenizerFor(lang) {
   const base = lang.split("-")[0];
   let language = {};
   try {
@@ -31,7 +30,16 @@ async function site(lang, pages) {
   } catch {
     // A language without a stemmer.
   }
-  const tokenizer = runtime.createTokenizer(lang, language);
+  return runtime.createTokenizer(lang, language);
+}
+
+// site builds an index of pages given as [title, text, headings?], where a
+// heading is its title or [title, text]. It returns a function that searches
+// the index and gives the titles found, best first. The function's groups
+// property gives each page found with the titles of the sections listed
+// under it, as [title, [section, ...]].
+async function site(lang, pages) {
+  const tokenizer = await tokenizerFor(lang);
   const db = orama.create({ schema, components: { tokenizer: tokenizer.orama } });
   const index = { pages: {}, headings: [] };
   const docs = [];
@@ -40,16 +48,32 @@ async function site(lang, pages) {
     index.pages[url] = { id: url, url, title, content, kind: "page" };
     docs.push(index.pages[url]);
     headings.forEach((heading, n) => {
-      const doc = { id: `${url}#h${n}`, url: `${url}#h${n}`, title: heading, kind: "heading" };
+      const [name, text = ""] = [].concat(heading);
+      const doc = { id: `${url}#h${n}`, url: `${url}#h${n}`, title: name, content: text, kind: "heading" };
       index.headings.push(doc);
       docs.push(doc);
     });
   });
   await orama.insertMultiple(db, docs);
-  return async (query) => {
+  const search = async (query) => {
     const groups = await runtime.searchPages(orama, db, query, index, tokenizer, {});
     return groups.map((g) => g.page.title);
   };
+  search.groups = async (query) => {
+    const groups = await runtime.searchPages(orama, db, query, index, tokenizer, {});
+    return groups.map((g) => [g.page.title, g.sections.map((s) => s.doc.title)]);
+  };
+  return search;
+}
+
+// marked returns text with the parts that a query highlights in brackets.
+function marked(text, query, tokenizer) {
+  let out = "", at = 0;
+  for (const span of runtime.matchSpans(text, query, tokenizer)) {
+    out += `${text.slice(at, span.start)}[${text.slice(span.start, span.end)}]`;
+    at = span.end;
+  }
+  return out + text.slice(at);
 }
 
 // finds asserts that each query's first result is the expected title.
@@ -263,4 +287,120 @@ test("typos: one wrong letter and two swapped letters, in long words only", asyn
     ["Otra página", "Nada aquí."],
   ]);
   await finds(es, { configuracoin: "Configuración" });
+});
+
+// The pages of this test follow a book chapter in which "type" is in many
+// sections and "separate type" is said once.
+test("several words: only the pages that hold every word, the words together first", async () => {
+  const search = await site("en", [
+    ["Type juggling and casting", "PHP converts a type when it needs to.", [
+      ["Type-checking functions", "Each echo prints two values separated by a comma. Further down, after a long listing of output, comes the type name."],
+      ["Strict types", "PHP also converts the type of the values that you pass to a function."],
+      ["Type casting", "To convert a value on purpose, write the type you want in parentheses."],
+    ]],
+    ["Data types overview", "Every value has a type.", [
+      ["Repair the types", "This script should store the number of pages as an integer type."],
+      ["The types in this section", "This table sums up the five types."],
+    ]],
+    ["Working with null", "Represent a missing value.", [
+      ["Represent a missing value", "PHP uses null to represent a missing value. It is a separate type, and null is the only value of that type."],
+      ["Check for null", "Use is_null to test a value of any type."],
+    ]],
+    ["Variables", "Two variables stay separate after a copy.", [["Copy a value", "The copy is separate."]]],
+  ]);
+  assert.deepEqual(await search.groups("separate type"), [
+    // The words are next to each other; only the section that has both is listed.
+    ["Working with null", ["Represent a missing value"]],
+    // One section has both words, apart.
+    ["Type juggling and casting", ["Type-checking functions"]],
+  ]);
+  // The order of the words and their forms do not matter.
+  assert.deepEqual((await search("types separated"))[0], "Working with null");
+  // One word alone still finds every page that has it.
+  assert.equal((await search("type")).length, 3);
+  assert.equal((await search("separate")).length, 3);
+});
+
+test("several words: a page that holds them across its title and sections comes next", async () => {
+  const search = await site("en", [
+    ["Install", "Get the program on your computer.", [
+      ["Windows", "Download the setup file and run it."],
+      ["Linux", "Use the package manager."],
+    ]],
+    ["Troubleshooting", "When something goes wrong.", [
+      ["Antivirus", "If the install fails on Windows, turn off the antivirus."],
+    ]],
+    ["Uninstalling", "Remove the program.", [["Linux", "Use the package manager to remove it."]]],
+    ["Windows shortcuts", "Keys that work in every window."],
+  ]);
+  assert.deepEqual(await search.groups("install windows"), [
+    ["Troubleshooting", ["Antivirus"]],
+    ["Install", ["Windows"]],
+  ]);
+});
+
+test("several words: when no page holds them all, the pages with the most words come first", async () => {
+  const search = await site("en", [
+    ["Install", "Get the program on your computer.", [["Windows", "Download the setup file."]]],
+    ["Windows shortcuts", "Keys that work in every window.", [["Keys", "Windows key and more windows keys."], ["More", "Windows again."]]],
+    ["Glossary", "Words used in this book."],
+  ]);
+  assert.deepEqual(await search("install windows zebra"), ["Install", "Windows shortcuts"]);
+  assert.deepEqual(await search("zebra install"), ["Install"]);
+  // A typo in one of the words: the other word still finds its pages.
+  assert.deepEqual(await search("install windosw"), ["Install", "Windows shortcuts"]);
+});
+
+test("several words: stop words do not count, and a long query is ranked as before", async () => {
+  const search = await site("en", [
+    ["Loops", "Repeat a block of code.", [["The for loop", "A for loop counts."]]],
+    ["Alpha", "alpha alpha alpha", [["One", "alpha"], ["Two", "alpha"]]],
+    ["Everything", "alpha beta gamma delta epsilon zeta"],
+  ]);
+  // "the" and "for" are stop words: one word is left, and it is searched as before.
+  assert.deepEqual(await search("the for loop"), ["Loops"]);
+  // Five words: only the page that holds them all.
+  assert.deepEqual(await search("alpha beta gamma delta epsilon"), ["Everything"]);
+  // Six words: pages with some of the words are listed too.
+  assert.deepEqual((await search("alpha beta gamma delta epsilon zeta")).sort(), ["Alpha", "Everything"]);
+});
+
+test("results highlight each word of the query", async () => {
+  const en = await tokenizerFor("en");
+  const cases = [
+    ["It is a separate type, and null is the only value of that type.", "separate type", "It is a [separate type], and null is the only value of that [type]."],
+    ["Two values separated by a comma: the type name.", "separate type", "Two values [separated] by a comma: the [type] name."],
+    ["A typed property and its types.", "type", "A [typed] property and its [types]."],
+    ["Stays separate.", "sep", "Stays [separate]."],
+    ["The prototype chain.", "type", "The proto[type] chain."],
+    // Stop words of the query are not highlighted, unless it has no other word.
+    ["Not a function of the loop.", "is not a function", "Not a [function] of the loop."],
+    ["Use for of here.", "for of", "Use [for of] here."],
+    // A name is highlighted as written, not word by word.
+    ["Call var_dump($x), then dump the variable.", "var_dump", "Call [var_dump]($x), then dump the variable."],
+    ["Call var_dump($x) to see its type.", "var_dump type", "Call [var_dump]($x) to see its [type]."],
+    ["Put declare(strict_types=1); first.", "strict types", "Put declare([strict_types]=1); first."],
+    ["Nothing here.", "separate type", "Nothing here."],
+  ];
+  for (const [text, query, want] of cases) assert.equal(marked(text, query, en), want, `query "${query}"`);
+
+  const fr = await tokenizerFor("fr");
+  assert.equal(marked("La sécurité des données.", "securite donnee", fr), "La [sécurité] des [données].");
+  const zh = await tokenizerFor("zh");
+  assert.equal(marked("静态网站生成器", "网站", zh), "静态[网站]生成器");
+  // Without a tokenizer, the query is found as typed.
+  assert.equal(marked("One Type, two types.", "type", null), "One [Type], two [type]s.");
+});
+
+test("a snippet is taken where the most words of the query are, closest together", async () => {
+  const en = await tokenizerFor("en");
+  const filler = "Nothing to see in this sentence at all. ".repeat(5);
+  const text = `Every value has a type. ${filler}Each echo is separated by a comma, and much later comes a type. ${filler}It is a separate type.`;
+  const spans = runtime.matchSpans(text, "separate type", en);
+  const win = runtime.bestWindow(spans, 120);
+  assert.equal(text.slice(win.start, win.end), "separate type");
+  // One word: the first place it is found.
+  const first = runtime.bestWindow(runtime.matchSpans(text, "type", en), 120);
+  assert.equal(first.start, text.indexOf("type"));
+  assert.equal(runtime.bestWindow(runtime.matchSpans(text, "zebra", en), 120), null);
 });

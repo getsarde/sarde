@@ -29,6 +29,15 @@ Pages are ordered by relevance:
 - A page that contains every word of the query as a whole word comes before pages that match part of a longer word. Searching `cors` ranks pages about CORS above pages about `corner-shape`.
 - A page with several matching sections ranks above a page with one.
 
+A query of several words lists the pages that contain every word. Searching `separate type` lists the pages that have both words, not every page that says "type":
+
+- Pages that have the words next to each other, as in "a separate type", come first.
+- Pages where one section contains every word come next, then pages that contain the words across their title and sections.
+- Under such a page, only the sections that contain every word are listed.
+- When no page contains every word, the pages that contain some of them are listed, those with the most words first.
+
+Words such as "the" and "for" do not count, and neither does the order of the words or their form: `types separated` finds the same pages. Each word of the query is highlighted in the results, and a snippet shows the place where the words are closest together. A query of more than five words lists every page that contains one of them.
+
 Search looks for misspellings only when fewer than five pages match the query as typed, and lists those pages last. It accepts one wrong, missing or extra letter, or two neighbouring letters swapped, in words of four or more letters. Searching `fronmatter` or `frontmattre` still finds the frontmatter pages.
 
 A name with punctuation inside it, such as `max_content_length`, `box-shadow` or `sarde.yaml`, is found whole or by one of its words. Searching the whole name lists only the pages that contain it.

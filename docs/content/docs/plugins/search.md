@@ -13,7 +13,7 @@ During the build, the plugin extracts searchable content from every non-draft pa
 
 ## Search index structure
 
-Each page produces one page document plus one document per heading. The page's text is divided between them at the headings, so a result links to the section that contains the match. The search modal groups the documents of one page: it lists the page once, with its matching sections beneath it, and orders pages by the combined score of their documents. A page scores higher when it contains every query word as a whole word, and higher again when its title contains the query. Pages that match only with a one-letter misspelling are added last, and only when fewer than five pages match the query as typed.
+Each page produces one page document plus one document per heading. The page's text is divided between them at the headings, so a result links to the section that contains the match. The search modal groups the documents of one page: it lists the page once, with its matching sections beneath it, and orders pages by the combined score of their documents. A page scores higher when it contains every query word as a whole word, and higher again when its title contains the query. For a query of two to five words, the modal lists only the pages that contain every word when there are any: first the pages where one document has the words next to each other, then those where one document contains them all, then those that contain them across several documents. See [Search](/guides/search/#opening-search). Pages that match only with a one-letter misspelling are added last, and only when fewer than five pages match the query as typed.
 
 ### Page document fields
 

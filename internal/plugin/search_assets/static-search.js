@@ -14,6 +14,11 @@
   if (!modal || !input || !results) return;
 
   let dbPromise = null;
+  // The tokenizer of the loaded index. Results are highlighted with it.
+  let activeTokenizer = null;
+  // The highlighted parts of the texts shown for one query (see spansOf).
+  let spanCache = new Map();
+  let spanCacheTerm = "";
   const _base = ((window.__SARDE__ && window.__SARDE__.basePath) || "/").replace(/\/$/, "");
   let selectedIndex = -1;
   let debounceId = null;
@@ -209,6 +214,7 @@
       let stemmer = langMod && langMod.stemmer;
       if (stemmer && langBase === "en") stemmer = consistentStem(stemmer);
       const tokenizer = createTokenizer(searchLang || "en", { stemmer: stemmer, stopwords: langMod && langMod.stopwords });
+      activeTokenizer = tokenizer;
       const schema = { id: "string", title: "string", url: "string", content: "string", description: "string", section: "enum", tags: "string[]", version: "enum", breadcrumb: "string", kind: "enum", anchor: "string" };
       const db = orama.create({ schema: schema, components: { tokenizer: tokenizer.orama } });
       orama.insertMultiple(db, docs);
@@ -409,13 +415,17 @@
   // Typo matches are looked for only when fewer pages than this match the
   // query as typed, and they are listed after those pages.
   const FUZZY_BELOW = 5;
+  // A query of more words than this (stop words not counted) is not ranked
+  // by the words each page holds: that takes one more search per word.
+  const MAX_COVERAGE_TERMS = 5;
+  // The words of a query are next to each other in a text when the shortest
+  // stretch that holds them all is at most this many characters longer, for
+  // each gap between two words, than the query as typed.
+  const NEAR_SLACK = 16;
+  // The most documents whose text is read to see whether the words of a
+  // query are next to each other, taken from the best pages first.
+  const NEAR_SCAN = 400;
 
-  // consistentStem wraps the English stemmer so that a word and its "-ment"
-  // form share a stem. The stemmer turns a final "y" into "i" ("deploy" and
-  // "deploying" become "deploi") but not before "-ment" ("deployment" becomes
-  // "deploy"), so a search for "deploy" missed every "deployment". Turning
-  // the final "i" of a longer stem back into "y" makes the two agree. The
-  // index and the queries must both use the wrapped stemmer.
   // stemmerModule names the stemmer module of a site language: its base
   // subtag ("pt-BR" -> "pt"), with Bokmal and Nynorsk sharing the Norwegian
   // module, as searchLangBase does in the build. `available` is the build's
@@ -429,6 +439,12 @@
     return base;
   }
 
+  // consistentStem wraps the English stemmer so that a word and its "-ment"
+  // form share a stem. The stemmer turns a final "y" into "i" ("deploy" and
+  // "deploying" become "deploi") but not before "-ment" ("deployment" becomes
+  // "deploy"), so a search for "deploy" missed every "deployment". Turning
+  // the final "i" of a longer stem back into "y" makes the two agree. The
+  // index and the queries must both use the wrapped stemmer.
   function consistentStem(stem) {
     return function (word) {
       const s = stem(word);
@@ -509,6 +525,9 @@
   // The middle dot inside a word, as in the Catalan "instal(dot)lacio". It is
   // part of the spelling, not a break between two words.
   const MIDDLE_DOT = /(\p{L})\u00b7(?=\p{L})/gu;
+  // A word of a text, for highlighting: a run of letters, digits and marks,
+  // with the middle dot allowed inside it.
+  const SPAN_WORD = /[\p{L}\p{N}\p{M}]+(?:\u00b7[\p{L}\p{N}\p{M}]+)*/gu;
   const LATIN = /\p{Script=Latin}/u;
   const MARKS = /\p{M}/gu;
   // Scripts written without spaces between words. Text in them is split by
@@ -617,6 +636,54 @@
       return f;
     }
 
+    // spans returns the words of text in order, each in lower case with its
+    // place in text: start is the offset of its first character and end the
+    // offset after its last. It splits a name into its words, as split does
+    // with "parts".
+    function spans(text) {
+      const out = [];
+      const re = new RegExp(SPAN_WORD.source, "gu");
+      let m;
+      while ((m = re.exec(text)) !== null) {
+        const raw = m[0], at = m.index;
+        if (segmenter && UNSPACED.test(raw)) {
+          const it = segmenter.segment(raw)[Symbol.iterator]();
+          for (let step = it.next(); !step.done; step = it.next()) {
+            const seg = step.value;
+            if (!seg.isWordLike) continue;
+            out.push({ start: at + seg.index, end: at + seg.index + seg.segment.length, word: seg.segment.toLowerCase() });
+          }
+        } else {
+          out.push({ start: at, end: at + raw.length, word: raw.toLowerCase().replace(MIDDLE_DOT, "$1") });
+        }
+      }
+      return out;
+    }
+
+    // queryWords gives the words of a query that say what it is about, each
+    // with its forms: a name stays whole, stop words are left out, and so is
+    // a single letter next to longer words, which begins too many words to
+    // tell pages apart. A word given twice counts once. With orStops, a
+    // query made only of stop words gives those.
+    function queryWords(query, orStops) {
+      let words = split(query || "", "whole");
+      const kept = words.filter(function (word) { return !stopwords.has(word); });
+      if (kept.length || !orStops) words = kept;
+      const longer = words.filter(function (word) {
+        return Array.from(word).length > 1 || /\p{N}/u.test(word) || UNSPACED.test(word);
+      });
+      if (longer.length) words = longer;
+      const out = [];
+      const seen = new Set();
+      words.forEach(function (word) {
+        const f = forms(word);
+        if (!f.length || seen.has(f[0])) return;
+        seen.add(f[0]);
+        out.push({ word: word, forms: f });
+      });
+      return out;
+    }
+
     function tokenize(text) {
       if (typeof text !== "string") return [text];
       const tokens = new Set();
@@ -653,6 +720,47 @@
           if (f.length) out.push(f[0]);
         });
         return out;
+      },
+      // terms gives the words of a query that a page is expected to hold,
+      // as typed in lower case (see queryWords and rankByCoverage).
+      terms: function (query) {
+        return queryWords(query, false).map(function (q) { return q.word; });
+      },
+      spans: spans,
+      // matcher returns a function that takes a word of a text, in lower
+      // case, and says which words of the query it matches, as one bit per
+      // query word (0 for none). A word matches the way the search engine
+      // matches it: one of its forms begins with a form of the query word,
+      // so "separate" matches "separated" and a query without accents
+      // matches the accented word. The query words are those of terms, or
+      // its stop words when the query has nothing else. A name in the query,
+      // such as "var_dump", is not matched word by word: the function's
+      // names lists each with its bit, to be looked for as written. Its all
+      // has the bits of every query word.
+      matcher: function (query) {
+        const words = queryWords(query, true);
+        const single = [];
+        const names = [];
+        words.forEach(function (q, i) {
+          const bit = 1 << Math.min(i, 30);
+          if (WORD_BREAK.test(q.word)) names.push({ name: q.word, bit: bit });
+          else single.push({ forms: q.forms, bit: bit });
+        });
+        const known = new Map();
+        function matches(word) {
+          let mask = known.get(word);
+          if (mask !== undefined) return mask;
+          const f = forms(word);
+          mask = 0;
+          single.forEach(function (q) {
+            if (f.some(function (form) { return q.forms.some(function (w) { return form.indexOf(w) === 0; }); })) mask |= q.bit;
+          });
+          known.set(word, mask);
+          return mask;
+        }
+        matches.names = names;
+        matches.all = words.length > 30 ? 0x7fffffff : (1 << words.length) - 1;
+        return matches;
       },
       // fold gives text in lower case without accents, its words separated by
       // single spaces and not stemmed.
@@ -691,6 +799,208 @@
     });
     groups.sort(function (a, b) { return (b.score - a.score) || (a.order - b.order); });
     return groups;
+  }
+
+  // countBits gives the number of query words in a set of them, held as one
+  // bit per word.
+  function countBits(mask) {
+    let n = 0;
+    for (; mask; mask >>>= 1) n += mask & 1;
+    return n;
+  }
+
+  // wordCoverage records which words of a query each document and each page
+  // holds. lists has the hits of one search per query word.
+  function wordCoverage(lists) {
+    const cover = { docs: {}, pages: {} };
+    lists.forEach(function (hits, i) {
+      const bit = 1 << i;
+      hits.forEach(function (h) {
+        const d = h.document || h;
+        const id = d.id || h.id;
+        const url = (d.url || "").split("#")[0];
+        cover.docs[id] = (cover.docs[id] || 0) | bit;
+        cover.pages[url] = (cover.pages[url] || 0) | bit;
+      });
+    });
+    return cover;
+  }
+
+  // rankByCoverage orders the pages of a query of several words by the words
+  // they hold. count is the number of query words and cover says which of
+  // them each document and each page holds (see wordCoverage). isNear takes
+  // a document and says whether its text has the query words next to each
+  // other (see wordsNear).
+  //
+  // When some pages hold every word, only those are returned, in this
+  // order, each kind by score:
+  //   1. a document of the page, its own text or a section, has the words
+  //      next to each other;
+  //   2. a document of the page holds every word;
+  //   3. the page holds every word across its title and sections.
+  // A page of the first two kinds lists only its sections that hold every
+  // word, those with the words next to each other first. Without this, a
+  // page with many sections that repeat one of the words outranks the one
+  // page that has them all.
+  //
+  // When no page holds every word, all the pages are returned, those with
+  // the most words first. Each group gets words, the number of query words
+  // its page holds, together, the most that one of its documents holds, and
+  // near, whether one of its documents has them next to each other.
+  function rankByCoverage(groups, cover, count, isNear) {
+    function byScore(a, b) { return (b.score - a.score) || (a.order - b.order); }
+    groups.forEach(function (g) {
+      g.words = countBits(cover.pages[g.url] || 0);
+      g.together = g.page && g.page.id ? countBits(cover.docs[g.page.id] || 0) : 0;
+      g.near = false;
+      g.sections.forEach(function (s) {
+        s.words = countBits(cover.docs[s.doc.id] || 0);
+        s.near = false;
+        if (s.words > g.together) g.together = s.words;
+      });
+    });
+    const complete = groups.filter(function (g) { return g.words === count; });
+    const ranked = complete.length ? complete : groups;
+    ranked.sort(function (a, b) { return (b.words - a.words) || (b.together - a.together) || byScore(a, b); });
+
+    let scanned = 0;
+    ranked.forEach(function (g) {
+      if (g.together !== count) return;
+      if (countBits(cover.docs[g.page.id] || 0) === count && scanned++ < NEAR_SCAN) g.near = isNear(g.page);
+      g.sections = g.sections.filter(function (s) { return s.words === count; });
+      g.sections.forEach(function (s) {
+        if (scanned++ < NEAR_SCAN) s.near = isNear(s.doc);
+        if (s.near) g.near = true;
+      });
+    });
+    ranked.forEach(function (g) {
+      g.sections.sort(function (a, b) { return (b.near - a.near) || (b.words - a.words) || byScore(a, b); });
+    });
+    ranked.sort(function (a, b) {
+      return (b.words - a.words) || (b.near - a.near) || (b.together - a.together) || byScore(a, b);
+    });
+    return ranked;
+  }
+
+  // matchSpans gives the parts of text to highlight for a query, in order
+  // and without overlaps, each as { start, end, mask }, where mask has one
+  // bit for each query word the part shows (see the tokenizer's matcher). A
+  // part is a word of the text that matches a query word, a name of the
+  // query as written, or the query as typed, as when it is inside a longer
+  // word; the last shows every query word. Parts that touch, or that only
+  // the punctuation of a name separates, as in "strict_types", are one part.
+  // The result's all property has the bits of every query word.
+  function matchSpans(text, query, tokenizer) {
+    const found = [];
+    found.all = 1;
+    if (!text || !query) return found;
+    function literal(typed, mask) {
+      const re = new RegExp(typed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+      let m;
+      while ((m = re.exec(text)) !== null) {
+        if (!m[0]) { re.lastIndex++; continue; }
+        found.push({ start: m.index, end: m.index + m[0].length, mask: mask });
+      }
+    }
+    let all = 1;
+    if (tokenizer) {
+      const matches = tokenizer.matcher(query);
+      all = matches.all || 1;
+      tokenizer.spans(text).forEach(function (s) {
+        const mask = matches(s.word);
+        if (mask) found.push({ start: s.start, end: s.end, mask: mask });
+      });
+      matches.names.forEach(function (n) { literal(n.name, n.bit); });
+    }
+    const typed = query.trim();
+    if (typed) literal(typed, all);
+    found.sort(function (a, b) { return (a.start - b.start) || (b.end - a.end); });
+    const merged = [];
+    merged.all = all;
+    found.forEach(function (s) {
+      const last = merged[merged.length - 1];
+      if (last && (s.start <= last.end || /^[_.\-]+$/.test(text.slice(last.end, s.start)))) {
+        if (s.end > last.end) last.end = s.end;
+        last.mask |= s.mask;
+      } else {
+        merged.push(s);
+      }
+    });
+    return merged;
+  }
+
+  // spanWords looks at the spans from index i that end within length
+  // characters of the start of span i. It returns the number of different
+  // query words they show and the end of the span that shows the last of
+  // them.
+  function spanWords(spans, i, length) {
+    const limit = spans[i].start + length;
+    let mask = 0, end = spans[i].end;
+    for (let j = i; j < spans.length && spans[j].end <= limit; j++) {
+      const more = mask | spans[j].mask;
+      if (more !== mask) {
+        mask = more;
+        end = spans[j].end;
+      }
+    }
+    return { score: countBits(mask), end: end };
+  }
+
+  // bestWindow picks the stretch of a text to quote in a snippet of maxLen
+  // characters: the one that shows the most different query words. Of
+  // several that show two words or more, it takes the shortest, where the
+  // words are closest; otherwise the first. It returns the start of its
+  // first span and the end of its last, or null when there is no span.
+  function bestWindow(spans, maxLen) {
+    let best = null;
+    for (let i = 0; i < spans.length; i++) {
+      const w = spanWords(spans, i, maxLen);
+      const size = w.end - spans[i].start;
+      if (!best || w.score > best.score || (w.score === best.score && w.score > 1 && size < best.end - best.start)) {
+        best = { start: spans[i].start, end: w.end, score: w.score };
+      }
+    }
+    return best && { start: best.start, end: best.end };
+  }
+
+  // shortestStretch gives the length in characters of the shortest stretch
+  // of a text that shows every query word, from its spans, or Infinity when
+  // the text does not show them all.
+  function shortestStretch(spans) {
+    const all = spans.all;
+    const counts = [];
+    let have = 0, left = 0, best = Infinity;
+    function change(mask, by) {
+      for (let bit = 0; mask; bit++, mask >>>= 1) {
+        if (!(mask & 1)) continue;
+        counts[bit] = (counts[bit] || 0) + by;
+        if (counts[bit] > 0) have |= 1 << bit;
+        else have &= ~(1 << bit);
+      }
+    }
+    spans.forEach(function (s) {
+      change(s.mask, 1);
+      while ((have & all) === all && left < spans.length) {
+        best = Math.min(best, s.end - spans[left].start);
+        change(spans[left].mask, -1);
+        left++;
+      }
+    });
+    return best;
+  }
+
+  // wordsNear reports whether a document has the words of the query next to
+  // each other, in its title, its text or its description: "separate type"
+  // is in "a separate type" and in "separate value types", not in a section
+  // that says "type" in one paragraph and "separated" in another.
+  function wordsNear(doc, query, tokenizer) {
+    const typed = query.trim();
+    return [doc.title, doc.content, doc.description].some(function (text) {
+      if (!text) return false;
+      const spans = matchSpans(text, typed, tokenizer);
+      const gaps = Math.max(1, countBits(spans.all) - 1);
+      return shortestStretch(spans) <= typed.length + NEAR_SLACK * gaps;
+    });
   }
 
   function passesFilters(doc, filters) {
@@ -798,26 +1108,44 @@
   // page text to hold the query words in the letter case of the query, at
   // ASCII word boundaries: "cors" does not count on a page that only writes
   // "CORS", and a word that starts or ends with an accented letter never
-  // counts. Those pages are still found; they miss this one boost. When the broad one finds few pages, more
+  // counts. Those pages are still found; they miss this one boost.
+  //
+  // A query of several words also runs one search per word, to learn which
+  // words each page holds. When some pages hold every word, they are the
+  // result, those with the words next to each other first (see
+  // rankByCoverage).
+  //
+  // Otherwise, when few pages are found, more
   // sources are added after them, in this order: pages whose title contains
   // the query as typed, pages with the query inside a word of a title or a
   // heading, pages that spell a name of the query as separate words, then,
   // marked fuzzy, the pages of a query that allows one typo
   // and of the query with two neighbouring letters swapped.
   function searchPages(orama, db, term, index, tokenizer, filters) {
-    function run(text, extra) {
+    function hits(text, extra) {
       const started = tokenizer.asQuery(function () { return orama.search(db, buildSearchOpts(text, filters, extra)); });
-      return Promise.resolve(started).then(function (res) {
-        return groupHits(res && res.hits ? res.hits : [], index.pages);
-      });
+      return Promise.resolve(started).then(function (res) { return res && res.hits ? res.hits : []; });
     }
+    function run(text, extra) {
+      return hits(text, extra).then(function (list) { return groupHits(list, index.pages); });
+    }
+    let terms = tokenizer.terms(term);
+    if (terms.length < 2 || terms.length > MAX_COVERAGE_TERMS) terms = [];
     return Promise.all([
       run(term, { tolerance: 0 }),
-      run(term, { exact: true, tolerance: 0, threshold: 0 })
+      run(term, { exact: true, tolerance: 0, threshold: 0 }),
+      Promise.all(terms.map(function (word) { return hits(word, { tolerance: 0 }); }))
     ]).then(function (found) {
       const exactUrls = {};
       found[1].forEach(function (g) { exactUrls[g.url] = true; });
-      const groups = rankGroups(found[0], exactUrls, term, tokenizer);
+      let groups = rankGroups(found[0], exactUrls, term, tokenizer);
+      if (terms.length) {
+        groups = rankByCoverage(groups, wordCoverage(found[2]), terms.length, function (doc) {
+          return wordsNear(doc, term, tokenizer);
+        });
+        // Pages that hold every word: they are the result.
+        if (groups.length && groups[0].words === terms.length) return groups;
+      }
       if (groups.length >= FUZZY_BELOW) return groups;
 
       const seen = {};
@@ -945,69 +1273,100 @@
   // --- Rendering ---
 
   function escapeHTML(s) {
-    const div = document.createElement("div");
-    div.textContent = s;
-    return div.innerHTML;
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return c === "&" ? "&amp;" : c === "<" ? "&lt;" : c === ">" ? "&gt;" : "&quot;";
+    });
   }
 
+  // spansOf gives the parts of text to highlight for term (see matchSpans).
+  // The texts of one query are scanned once: the full mode counts and quotes
+  // the same page texts for its list and again for its preview.
+  function spansOf(text, term) {
+    if (!text || !term) return [];
+    if (term !== spanCacheTerm) {
+      spanCache = new Map();
+      spanCacheTerm = term;
+    }
+    let spans = spanCache.get(text);
+    if (!spans) {
+      spans = matchSpans(text, term, activeTokenizer);
+      spanCache.set(text, spans);
+    }
+    return spans;
+  }
+
+  // markup returns text from offset from to offset to as HTML, with the
+  // parts in spans marked.
+  function markup(text, spans, from, to) {
+    let html = "";
+    let at = from;
+    spans.forEach(function (s) {
+      const start = Math.max(s.start, at), end = Math.min(s.end, to);
+      if (start >= end) return;
+      html += escapeHTML(text.slice(at, start)) + "<mark>" + escapeHTML(text.slice(start, end)) + "</mark>";
+      at = end;
+    });
+    return html + escapeHTML(text.slice(at, to));
+  }
+
+  // highlight returns text as HTML with every word of the query marked.
   function highlight(text, term) {
-    if (!term) return escapeHTML(text);
-    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const re = new RegExp("(" + escaped + ")", "gi");
-    return escapeHTML(text).replace(re, "<mark>$1</mark>");
+    if (!text) return "";
+    return markup(text, spansOf(text, term), 0, text.length);
   }
 
+  // snippet returns up to maxLen characters of content as HTML, around the
+  // place that shows the most words of the query, or its beginning when no
+  // word of the query is in it.
   function snippet(content, term, maxLen) {
     if (!content) return "";
     maxLen = maxLen || 120;
-    const lower = content.toLowerCase();
-    const tLower = term.toLowerCase();
-    const idx = lower.indexOf(tLower);
-    let text;
-    if (idx === -1) {
-      text = content.length > maxLen ? content.slice(0, maxLen) + "..." : content;
-    } else {
-      const start = Math.max(0, idx - Math.floor(maxLen / 2));
-      const end = Math.min(content.length, start + maxLen);
-      text = (start > 0 ? "..." : "") + content.slice(start, end) + (end < content.length ? "..." : "");
-    }
-    return highlight(text, term);
+    const spans = spansOf(content, term);
+    const win = bestWindow(spans, maxLen);
+    if (!win) return escapeHTML(content.length > maxLen ? content.slice(0, maxLen) + "..." : content);
+    const start = Math.max(0, win.start - Math.floor(Math.max(0, maxLen - (win.end - win.start)) / 2));
+    const end = Math.min(content.length, start + maxLen);
+    return (start > 0 ? "..." : "") + markup(content, spans, start, end) + (end < content.length ? "..." : "");
   }
 
   function countMatches(content, term) {
-    if (!content || !term) return 0;
-    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const m = content.match(new RegExp(escaped, "gi"));
-    return m ? m.length : 0;
+    return spansOf(content, term).length;
   }
 
+  // extractSnippets returns up to maxSnippets quotes of content, each of
+  // about windowLen characters around words of the query, in the order of
+  // the text. When there are more places than that, those that show the most
+  // different words of the query are kept.
   function extractSnippets(content, term, windowLen, maxSnippets) {
     if (!content || !term) return [];
     windowLen = windowLen || 100;
     maxSnippets = maxSnippets || 5;
-    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const re = new RegExp(escaped, "gi");
-    let match;
-    const windows = [];
-    while ((match = re.exec(content)) !== null) {
-      const s = Math.max(0, match.index - Math.floor(windowLen / 2));
-      const e = Math.min(content.length, s + windowLen);
-      windows.push([s, e]);
-    }
-    if (!windows.length) return [];
-    let merged = [windows[0]];
-    for (let i = 1; i < windows.length; i++) {
+    const spans = spansOf(content, term);
+    if (!spans.length) return [];
+    let merged = [];
+    spans.forEach(function (span, i) {
+      const s = Math.max(0, span.start - Math.floor(windowLen / 2));
+      const e = Math.min(content.length, Math.max(s + windowLen, span.end));
       const last = merged[merged.length - 1];
-      if (windows[i][0] <= last[1]) {
-        last[1] = Math.max(last[1], windows[i][1]);
+      if (last && s <= last.end) {
+        if (e > last.end) last.end = e;
       } else {
-        merged.push(windows[i]);
+        merged.push({ start: s, end: e, first: i, order: merged.length });
       }
+    });
+    if (merged.length > maxSnippets) {
+      merged.forEach(function (w) { w.score = spanWords(spans, w.first, w.end - spans[w.first].start).score; });
+      merged.sort(function (a, b) { return (b.score - a.score) || (a.order - b.order); });
+      merged = merged.slice(0, maxSnippets);
+      merged.sort(function (a, b) { return a.order - b.order; });
     }
-    if (merged.length > maxSnippets) merged = merged.slice(0, maxSnippets);
     return merged.map(function (w) {
-      const text = (w[0] > 0 ? "..." : "") + content.slice(w[0], w[1]) + (w[1] < content.length ? "..." : "");
-      return { text: text, startIdx: w[0] };
+      const before = w.start > 0 ? "..." : "", after = w.end < content.length ? "..." : "";
+      return {
+        text: before + content.slice(w.start, w.end) + after,
+        html: before + markup(content, spans, w.start, w.end) + after,
+        startIdx: w.start
+      };
     });
   }
 
@@ -1053,8 +1412,9 @@
     renderedGroups = end;
   }
 
+  // containsTerm reports whether text has a word of the query to highlight.
   function containsTerm(text, term) {
-    return !!text && !!term && text.toLowerCase().indexOf(term.toLowerCase()) !== -1;
+    return spansOf(text, term).length > 0;
   }
 
   // buildResultItem builds the row of a page (isSection false) or of one of
@@ -1218,8 +1578,8 @@
     });
   }
 
-  // groupMatchCount counts the exact matches of term in a page's own text
-  // and in its matching sections.
+  // groupMatchCount counts the words of the query in a page's own text and
+  // in its matching sections.
   function groupMatchCount(group, term) {
     let n = countMatches(group.page.content || "", term);
     group.sections.forEach(function (s) { n += countMatches(s.doc.content || "", term); });
@@ -1307,7 +1667,7 @@
       }
       const snipEl = document.createElement("div");
       snipEl.className = "sarde-search-preview-snippet";
-      snipEl.innerHTML = highlight(s.text, term);
+      snipEl.innerHTML = s.html;
       parent.appendChild(snipEl);
     });
     return snippets.length > 0;
