@@ -35,8 +35,8 @@ github.com/frostybee/go-swarm-icons/lucide v0.1.0 h1:KtxGJAij6qKOlOKnDJTZuOCa3Nv
 github.com/frostybee/go-swarm-icons/lucide v0.1.0/go.mod h1:xzITKwQda6bXAi5+NiejXloA9I+V203zR7DYdvCztco=
 github.com/frostybee/kazari v1.2.1 h1:SMH/g/J3QCxGnQ6WLJ8Q15QepliVzh6CFDKPJus25vE=
 github.com/frostybee/kazari v1.2.1/go.mod h1:lD4EGx0Auyj8lAfdZ4zdhByg6007t1yI+JyxiUrkxi4=
-github.com/frostybee/nuri v1.0.1 h1:CqvuonKdnN+IZsRbSR4+dBevKLIh/doqv97dqV+fBB4=
-github.com/frostybee/nuri v1.0.1/go.mod h1:Za24ALqdA0qDb3R2zd7eBCD2ctk9j+tlQsrBeV+bs7o=
+github.com/frostybee/nuri v1.2.0 h1:nXIz4edtoujw/NYgqklA1OkmtWrkRFURjeqrSILiSs0=
+github.com/frostybee/nuri v1.2.0/go.mod h1:Za24ALqdA0qDb3R2zd7eBCD2ctk9j+tlQsrBeV+bs7o=
 github.com/fsnotify/fsnotify v1.9.0 h1:2Ml+OJNzbYCTzsxtv8vKSFD9PbJjmhYF14k/jKC7S9k=
 github.com/fsnotify/fsnotify v1.9.0/go.mod h1:8jBTzvmWwFyi3Pb8djgCCO5IBqzKJ/Jwo8TRcHyHii0=
 github.com/gen2brain/avif v0.4.4 h1:Ga/ss7qcWWQm2bxFpnjYjhJsNfZrWs5RsyklgFjKRSE=
