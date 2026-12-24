@@ -5,6 +5,13 @@
 //
 // They load the ranking block of static-search.js, the part with no DOM, and
 // the vendored Orama and stemmer modules, as a built site does.
+//
+// The ranking code searches through an engine (createOramaEngine in
+// static-search.js). To run the same tests on another engine under trial:
+//
+//   SEARCH_ENGINE=minisearch node --test internal/plugin/testdata/search/runtime.test.mjs
+//
+// which needs the files of testdata/search/trial/.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -15,10 +22,22 @@ const from = source.indexOf("// --- ranking:");
 const to = source.indexOf("// --- end ranking ---");
 assert.ok(from > 0 && to > from, "ranking block not found in static-search.js");
 const runtime = new Function(
-  `${source.slice(from, to)}\nreturn { bestWindow, createTokenizer, consistentStem, foldAccents, matchSpans, searchPages, snippetWindows, stemmerModule, swapVariants };`,
+  `${source.slice(from, to)}\nreturn { FIELD_BOOST, SEARCH_FIELDS, bestWindow, createOramaEngine, createTokenizer, consistentStem, foldAccents, matchSpans, searchPages, snippetWindows, stemmerModule, swapVariants };`,
 )();
-const orama = await import(new URL("orama.esm.js", assets));
-const schema = new Function(`return ${source.match(/(?:var|let|const) schema = (\{[^}]*\});/)[1]}`)();
+
+// engineFor indexes docs with the engine under test and resolves to it.
+const engineName = process.env.SEARCH_ENGINE || "orama";
+let engineFor;
+if (engineName === "orama") {
+  const orama = await import(new URL("orama.esm.js", assets));
+  engineFor = (tokenizer, docs) => runtime.createOramaEngine(orama, tokenizer, docs);
+} else if (engineName === "minisearch") {
+  const { default: MiniSearch } = await import(new URL("trial/minisearch.js", import.meta.url));
+  const { createMiniSearchEngine } = await import(new URL("trial/minisearch-engine.mjs", import.meta.url));
+  engineFor = (tokenizer, docs) => createMiniSearchEngine(MiniSearch, tokenizer, docs, { fields: runtime.SEARCH_FIELDS, boost: runtime.FIELD_BOOST });
+} else {
+  throw new Error(`unknown SEARCH_ENGINE "${engineName}"`);
+}
 
 // tokenizerFor makes the tokenizer of a language, as a built site does.
 async function tokenizerFor(lang) {
@@ -41,7 +60,6 @@ async function tokenizerFor(lang) {
 // under it, as [title, [section, ...]].
 async function site(lang, pages) {
   const tokenizer = await tokenizerFor(lang);
-  const db = orama.create({ schema, components: { tokenizer: tokenizer.orama } });
   const index = { pages: {}, headings: [] };
   const docs = [];
   pages.forEach(([title, content, headings = [], address], i) => {
@@ -55,13 +73,13 @@ async function site(lang, pages) {
       docs.push(doc);
     });
   });
-  await orama.insertMultiple(db, docs);
+  const engine = await engineFor(tokenizer, docs);
   const search = async (query) => {
-    const groups = await runtime.searchPages(orama, db, query, index, tokenizer, {});
+    const groups = await runtime.searchPages(engine, query, index, tokenizer, {});
     return groups.map((g) => g.page.title);
   };
   search.groups = async (query) => {
-    const groups = await runtime.searchPages(orama, db, query, index, tokenizer, {});
+    const groups = await runtime.searchPages(engine, query, index, tokenizer, {});
     return groups.map((g) => [g.page.title, g.sections.map((s) => s.doc.title)]);
   };
   return search;
@@ -516,9 +534,10 @@ test("a whole word counts in any letter case, and in any of its forms", async ()
   ]);
   // "corsets" only begins with the query, and it is on one page where the
   // query is on two, so its page comes first unless the pages with the whole
-  // word are boosted. This also checks what asWholeWords needs from Orama:
-  // without the tokens it passes, or with Orama's test of the text, one of
-  // the two pages loses the boost and falls behind "Garments".
+  // word are boosted. This also checks what createOramaEngine needs from
+  // Orama for whole words: without the tokens it passes, or with Orama's
+  // test of the text, one of the two pages loses the boost and falls behind
+  // "Garments".
   for (const query of ["cors", "CORS", "Cors"]) {
     const found = await search(query);
     assert.deepEqual(found.slice(0, 2).sort(), ["Lower", "Upper"], `query "${query}"`);

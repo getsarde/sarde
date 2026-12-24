@@ -216,9 +216,6 @@
       if (stemmer && langBase === "en") stemmer = consistentStem(stemmer);
       const tokenizer = createTokenizer(searchLang || "en", { stemmer: stemmer, stopwords: langMod && langMod.stopwords });
       activeTokenizer = tokenizer;
-      const schema = { id: "string", title: "string", url: "string", content: "string", description: "string", section: "enum", tags: "string[]", version: "enum", breadcrumb: "string", kind: "enum", anchor: "string" };
-      const db = orama.create({ schema: schema, components: { tokenizer: tokenizer.orama } });
-      orama.insertMultiple(db, docs);
 
       const sectionSet = {};
       const pages = {};
@@ -231,7 +228,9 @@
       availableSections = Object.keys(sectionSet).sort();
       renderFilterChips();
 
-      return { orama: orama, db: db, tokenizer: tokenizer, index: { pages: pages, headings: headings } };
+      return createOramaEngine(orama, tokenizer, docs).then(function (engine) {
+        return { engine: engine, tokenizer: tokenizer, index: { pages: pages, headings: headings } };
+      });
     });
     return dbPromise;
   }
@@ -396,10 +395,10 @@
   // Everything from here to "end ranking" reads only its arguments and these
   // constants, so the benchmark runs this exact code outside a browser.
 
-  // High enough to return every hit: the groups, their order and the count
-  // are only right when all of a page's hits are in. Scoring is the cost of a
-  // query, not the number of hits returned (10,000 hits add a few ms).
-  const HIT_LIMIT = 100000;
+  // The fields of a document that are searched, and how many times more a
+  // match in a field counts than a match in the text.
+  const SEARCH_FIELDS = ["title", "content", "description", "tags"];
+  const FIELD_BOOST = { title: 5, tags: 2.5, description: 2 };
   // A page that holds every query word as a whole word, not as the start of
   // a longer one, scores this many times higher.
   const EXACT_BOOST = 2;
@@ -469,22 +468,105 @@
     };
   }
 
-  // buildSearchOpts gives the options of one query. filters holds the version
-  // and collection the results are limited to; extra sets how words match.
-  function buildSearchOpts(term, filters, extra) {
-    const opts = {
-      term: term,
-      properties: ["title", "content", "description", "tags"],
-      boost: { title: 5, tags: 2.5, description: 2 },
-      limit: HIT_LIMIT,
-      offset: 0
+  // createOramaEngine indexes docs with Orama and resolves to the search
+  // engine: the one object the ranking code searches through. Every call to
+  // Orama is in this function, so another engine can take its place by
+  // offering the same search.
+  //
+  //   engine.search(query, { words, whole, typos, filters })
+  //
+  // resolves to the hits of query, each { document, score }, best first.
+  //   words    "any" (the default) for the documents that have one of the
+  //            query words, "all" for those that have every one of them.
+  //   whole    true for whole words only; otherwise a document word that
+  //            begins with a query word matches too.
+  //   typos    1 to also match a word one letter away; 0, the default, not.
+  //   filters  the version and the collection the hits are limited to.
+  // The query is tokenized as a query (see the tokenizer's tokenize).
+  //
+  // Whole words use Orama's "exact" option, which keeps the documents that
+  // have each token of the query as a token of their own. Tokens are in lower
+  // case, without accents and stemmed, so that is a whole word in any letter
+  // case, any script and any of its forms: "cors" counts on a page that
+  // writes "CORS", and "deploy" on one that says "deploying". The search term
+  // is left empty for it, because given a term, Orama also tests the text of
+  // each document against it with a regular expression, in the letter case
+  // of the query and at ASCII word boundaries. Given none, it still asks the
+  // tokenizer for the tokens of the term, and gets those of the query. Both
+  // are how the vendored Orama 3.1.18 behaves; the runtime tests check them.
+  function createOramaEngine(orama, tokenizer, docs) {
+    // True while Orama tokenizes a query. Orama tokenizes it before its
+    // search function returns.
+    let forQuery = false;
+    // The tokens of the query of a whole-word search.
+    let forced = null;
+    const db = orama.create({
+      schema: { id: "string", title: "string", url: "string", content: "string", description: "string", section: "enum", tags: "string[]", version: "enum", breadcrumb: "string", kind: "enum", anchor: "string" },
+      // Orama accepts only the names of the languages it knows; the name is
+      // not used by tokenize.
+      components: {
+        tokenizer: {
+          language: "english",
+          normalizationCache: new Map(),
+          tokenize: function (text) {
+            if (forced && text === "") return forced;
+            return tokenizer.tokenize(text, forQuery);
+          }
+        }
+      }
+    });
+
+    // Every hit is asked for: the groups, their order and the count are only
+    // right when all of a page's hits are in. The limit is the number of
+    // documents and no more, because Orama prepares a list of that length
+    // for each search: a limit of 100,000 took 5 ms a search on a site of
+    // 127 documents, and a query runs several searches.
+    const limit = Math.max(1, docs.length);
+
+    function options(term, how) {
+      const opts = {
+        term: term,
+        properties: SEARCH_FIELDS.slice(),
+        boost: Object.assign({}, FIELD_BOOST),
+        limit: limit,
+        offset: 0,
+        tolerance: how.typos ? 1 : 0
+      };
+      if (how.whole) opts.exact = true;
+      if (how.words === "all") opts.threshold = 0;
+      const where = {};
+      if (how.filters && how.filters.version) where.version = { eq: how.filters.version };
+      if (how.filters && how.filters.section) where.section = { eq: how.filters.section };
+      if (Object.keys(where).length) opts.where = where;
+      return opts;
+    }
+
+    const engine = {
+      name: "orama",
+      search: function (query, how) {
+        how = how || {};
+        let started = null;
+        forQuery = true;
+        try {
+          if (!how.whole) {
+            started = orama.search(db, options(query, how));
+          } else {
+            // A query with no token, as when it holds only stop words, has
+            // no whole word to look for.
+            const tokens = tokenizer.tokenize(query, true);
+            if (tokens.length) {
+              forced = tokens;
+              started = orama.search(db, options("", how));
+            }
+          }
+        } finally {
+          forced = null;
+          forQuery = false;
+        }
+        return Promise.resolve(started).then(function (res) { return res && res.hits ? res.hits : []; });
+      }
     };
-    Object.keys(extra || {}).forEach(function (k) { opts[k] = extra[k]; });
-    const where = {};
-    if (filters && filters.version) where.version = { eq: filters.version };
-    if (filters && filters.section) where.section = { eq: filters.section };
-    if (Object.keys(where).length) opts.where = where;
-    return opts;
+    return Promise.resolve(orama.insertMultiple(db, docs)).then(function () { return engine; });
   }
 
   // groupHits turns search hits into one group per page, best page first.
@@ -601,10 +683,6 @@
       // spaces and punctuation alone.
     }
 
-    // True while a query is being tokenized (see asQuery).
-    let forQuery = false;
-    // The tokens of the query of a whole-word search (see asWholeWords).
-    let forced = null;
 
     // split returns the lower-case words of text, in order. names says what
     // a name made of several words, such as "var_dump", gives: "parts" its
@@ -703,9 +781,8 @@
       return out;
     }
 
-    function tokenize(text) {
+    function tokenize(text, forQuery) {
       if (typeof text !== "string") return [text];
-      if (forced && text === "") return forced;
       const tokens = new Set();
       split(text, forQuery ? "whole" : "both").forEach(function (word) {
         if (stopwords.has(word)) return;
@@ -715,50 +792,12 @@
     }
 
     return {
-      // What Orama takes as its tokenizer. It accepts only the names of the
-      // languages it knows; the name is not used by tokenize.
-      orama: { language: "english", normalizationCache: new Map(), tokenize: tokenize },
-      // asQuery runs search, a function that starts an Orama search, with
-      // the query tokenized as a query: a name in it stands for itself and
-      // not also for its words, so "max_content_length" does not bring every
-      // page that says "content". Orama tokenizes the query before search
-      // returns.
-      asQuery: function (search) {
-        forQuery = true;
-        try {
-          return search();
-        } finally {
-          forQuery = false;
-        }
-      },
-      // asWholeWords runs search, a function that starts an Orama search
-      // with the "exact" option and an empty term, for the words of query as
-      // whole words. With "exact", Orama keeps the documents that have each
-      // token of the query as a token of their own, not as the beginning of
-      // a longer one. Tokens are in lower case, without accents and stemmed,
-      // so that is a whole word in any letter case, any script and any of
-      // its forms: "cors" counts on a page that writes "CORS", and "deploy"
-      // on one that says "deploying".
-      //
-      // The term is empty because, given one, Orama also tests the text of
-      // each document against it with a regular expression, in the letter
-      // case of the query and at ASCII word boundaries. Given none, it still
-      // asks the tokenizer for the tokens of the term, and gets those of
-      // query. Both are how the vendored Orama 3.1.18 behaves; the runtime
-      // tests check them. It returns null, without searching, when the query
-      // has no token, as when it holds only stop words.
-      asWholeWords: function (query, search) {
-        forQuery = true;
-        try {
-          const tokens = tokenize(query);
-          if (!tokens.length) return null;
-          forced = tokens;
-          return search();
-        } finally {
-          forced = null;
-          forQuery = false;
-        }
-      },
+      // tokenize gives the tokens a text is indexed by, or those a query is
+      // searched by when forQuery is true: the forms of its words, each once,
+      // without the stop words. A name in a text gives its words and itself;
+      // in a query it stands for itself alone, so that "max_content_length"
+      // does not bring every page that says "content".
+      tokenize: tokenize,
       // words gives the first form of every word of text, in order, stop
       // words included: the words a title and a query are compared by.
       words: function (text) {
@@ -1345,8 +1384,8 @@
   // (headings). Two queries always run: a broad one (whole words and word
   // beginnings, any query word), which gives the pages and their base
   // scores, and a strict one (whole words, every query word in one
-  // document), which says which pages rankGroups boosts (see the
-  // tokenizer's asWholeWords).
+  // document), which says which pages rankGroups boosts. engine is what
+  // they run on (see createOramaEngine).
   //
   // A query of several words also runs one search per word, to learn which
   // words each page holds. When some pages hold every word, they are the
@@ -1357,29 +1396,26 @@
   // one are stop words or because it is long, has its pages with the query
   // as typed first (see rankByPhrase).
   //
-  // Otherwise, when few pages are found, more
-  // sources are added after them, in this order: pages whose title contains
-  // the query as typed, pages whose text does, pages with the query inside a word of a title or a
+  // Otherwise, when few pages are found, more sources are added after them,
+  // in this order: pages whose title contains the query as typed, pages
+  // whose text does, pages with the query inside a word of a title or a
   // heading, pages that spell a name of the query as separate words, then,
-  // marked fuzzy, the pages of a query that allows one typo
-  // and of the query with two neighbouring letters swapped.
-  function searchPages(orama, db, term, index, tokenizer, filters) {
-    function hits(text, extra) {
-      const started = tokenizer.asQuery(function () { return orama.search(db, buildSearchOpts(text, filters, extra)); });
-      return Promise.resolve(started).then(function (res) { return res && res.hits ? res.hits : []; });
+  // marked fuzzy, the pages of a query that allows one typo and of the query
+  // with two neighbouring letters swapped.
+  function searchPages(engine, term, index, tokenizer, filters) {
+    function hits(text, how) {
+      return engine.search(text, { words: how.words, whole: how.whole, typos: how.typos, filters: filters });
     }
-    function run(text, extra) {
-      return hits(text, extra).then(function (list) { return groupHits(list, index.pages); });
+    function run(text, how) {
+      return hits(text, how).then(function (list) { return groupHits(list, index.pages); });
     }
     let terms = tokenizer.terms(term);
     if (terms.length < 2 || terms.length > MAX_COVERAGE_TERMS) terms = [];
     const phrase = phrasePattern(term);
     return Promise.all([
-      run(term, { tolerance: 0 }),
-      Promise.resolve(tokenizer.asWholeWords(term, function () {
-        return orama.search(db, buildSearchOpts("", filters, { exact: true, tolerance: 0, threshold: 0 }));
-      })).then(function (res) { return groupHits(res && res.hits ? res.hits : [], index.pages); }),
-      Promise.all(terms.map(function (word) { return hits(word, { tolerance: 0 }); }))
+      run(term, {}),
+      run(term, { whole: true, words: "all" }),
+      Promise.all(terms.map(function (word) { return hits(word, {}); }))
     ]).then(function (found) {
       const exactUrls = {};
       found[1].forEach(function (g) { exactUrls[g.url] = true; });
@@ -1410,18 +1446,17 @@
       add(infixMatches(term, index, filters, seen, tokenizer), false);
       // A name written apart: "client-side" also finds "client side".
       const apart = term.replace(/[_.\-]+/g, " ");
-      const more = apart === term ? Promise.resolve([]) : run(apart, { tolerance: 0, threshold: 0 });
+      const more = apart === term ? Promise.resolve([]) : run(apart, { words: "all" });
 
       return more.then(function (spelledApart) {
         add(spelledApart, false);
         if (!longWords(term)) return groups;
-        return run(term, { tolerance: 1 });
+        return run(term, { typos: 1 });
       }).then(function (fuzzy) {
         if (fuzzy === groups) return groups;
         add(fuzzy, true);
         if (groups.length >= FUZZY_BELOW) return groups;
-        const allWords = { tolerance: 0, threshold: 0 };
-        return Promise.all(swapVariants(term).map(function (variant) { return run(variant, allWords); })).then(function (lists) {
+        return Promise.all(swapVariants(term).map(function (variant) { return run(variant, { words: "all" }); })).then(function (lists) {
           lists.forEach(function (list) { add(list, true); });
           return groups;
         });
@@ -1470,7 +1505,7 @@
     showSpinner(results);
     loadIndex().then(function (ctx) {
       const filters = { version: searchVersion, section: activeSection };
-      return searchPages(ctx.orama, ctx.db, term, ctx.index, ctx.tokenizer, filters);
+      return searchPages(ctx.engine, term, ctx.index, ctx.tokenizer, filters);
     }).then(function (groups) {
       // A slower, older query must not replace the results of a newer one.
       if (term !== lastTerm) return;
