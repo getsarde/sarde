@@ -25,21 +25,29 @@ Source:    https://github.com/oramasearch/orama
 License:   Apache-2.0 (same terms as the Apache-2.0 section below)
 Copyright: Copyright 2023 OramaSearch Inc.
 
+The stemmer modules (stemmers/*.js) are built by lantern-search, a search
+library by the Sarde maintainer (https://github.com/frostybee/lantern, MIT),
+from the three sources that follow. The header of each module names the
+sources of that language.
+
 Component: @orama/stemmers 3.1.18 and @orama/stopwords 3.1.18
-           (stemmers/*.js, except ca.js and pl.js)
+           (the stemmers in stemmers/bg.js and stemmers/sa.js, and the stop
+           words in every module except ca.js, cs.js, eo.js, et.js, eu.js,
+           pl.js and st.js; fa.js and yi.js have no stop words)
 Source:    https://github.com/oramasearch/orama
 License:   Apache-2.0 (same terms as the Apache-2.0 section below)
 Copyright: Copyright 2023 OramaSearch Inc.
 
-Component: stopwords-iso, Catalan and Polish lists
-           (the stop words in stemmers/ca.js and stemmers/pl.js)
-Source:    https://github.com/stopwords-iso/stopwords-ca
-           https://github.com/stopwords-iso/stopwords-pl
+Component: stopwords-iso, Basque, Catalan, Czech, Esperanto, Estonian, Polish
+           and Sesotho lists
+           (the stop words in stemmers/eu.js, ca.js, cs.js, eo.js, et.js,
+           pl.js and st.js)
+Source:    https://github.com/stopwords-iso
 License:   MIT (same terms as the MIT section below)
 Copyright: Copyright (c) 2016 Gene Diaz
 
-Component: Snowball 3.2.1, Catalan and Polish stemmers
-           (the stemmers in stemmers/ca.js and stemmers/pl.js)
+Component: Snowball 3.2.1 stemmers
+           (the stemmers in every module except bg.js and sa.js)
 Source:    https://snowballstem.org/
 License:   BSD-3-Clause
 
@@ -258,10 +266,10 @@ FIRST-PARTY GO MODULES (MIT)
 
 The following modules are authored by the Sarde maintainer:
 
-Module:    github.com/frostybee/kazari v1.1.0
+Module:    github.com/frostybee/kazari v1.2.2
 Source:    https://github.com/frostybee/kazari
 
-Module:    github.com/frostybee/nuri v1.0.1
+Module:    github.com/frostybee/nuri v1.2.0
 Source:    https://github.com/frostybee/nuri
 
 Module:    github.com/frostybee/edict v0.1.0
