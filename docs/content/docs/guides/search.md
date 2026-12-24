@@ -47,11 +47,13 @@ Search looks for misspellings only when fewer than five pages match the query as
 
 A name with punctuation inside it, such as `max_content_length`, `box-shadow` or `sarde.yaml`, is found whole or by one of its words. Searching the whole name lists only the pages that contain it.
 
-Use the arrow keys to move through the rows, Enter to open a page or section, and Escape to close the modal.
+On a site with sections, chips above the results limit the search to one section. Each chip shows how many pages the query finds there.
+
+Use the arrow keys to move through the rows, Enter to open a page or section, and Escape or **Ctrl+K** to close the modal.
 
 ### Full-search mode
 
-Press **Ctrl+Space** (Windows and Linux) or **Cmd+Space** (macOS) inside the search modal to toggle full-search mode.
+Press **Ctrl+Space** inside the search modal, on any system, to toggle full-search mode.
 
 → The modal expands into a split pane with one row per matching page on the left and a preview of the selected page on the right. The preview lists the page's matching sections with the text around each match.
 
@@ -169,6 +171,34 @@ search_weight: 0.5
 → The changelog still appears for every query it matches, after pages that match as well as it does.
 
 The page's score and the scores of its sections are multiplied by the weight. The default is `1`, and a number above `1` lists the page higher. Set `search_weight` under `cascade` in a section's `_index.md` to apply it to every page in the section. A value that is not a number above `0` is ignored with a build warning.
+
+## Styling the search modal
+
+The modal takes its colors from the [theme tokens](/reference/theme-tokens/), so a preset or a token override changes it with the rest of the site. The modal is a web component that draws in its own shadow root, and CSS rules for the elements inside it have no effect. To change the modal alone, set its variables on `.sarde-search-modal` in a [custom stylesheet](/guides/themes-and-styling/):
+
+```css title="assets/css/custom.css"
+.sarde-search-modal {
+  --lantern-radius: 0;
+  --lantern-width: 42rem;
+  --lantern-mark-bg: #ffe08a;
+}
+```
+
+| Variable | Sets |
+|----------|------|
+| `--lantern-font`, `--lantern-font-size` | The typeface, and the size that every other size follows |
+| `--lantern-bg`, `--lantern-text`, `--lantern-text-muted`, `--lantern-border` | The panel and its text |
+| `--lantern-surface` | A row that is selected or under the pointer |
+| `--lantern-accent`, `--lantern-accent-bg` | The **Show N more sections** row, and the selected row in full-search mode |
+| `--lantern-mark-bg`, `--lantern-mark-text` | The highlighted words |
+| `--lantern-backdrop`, `--lantern-panel-border`, `--lantern-shadow`, `--lantern-radius` | The layer over the page, and the edge of the panel |
+| `--lantern-width`, `--lantern-width-full` | The width of the modal, and its width in full-search mode |
+| `--lantern-results-height` | The maximum height of the results list |
+| `--lantern-focus-ring` | The focus outline |
+
+The colors have separate values in dark mode. To change one there, set it under `:root[data-theme="dark"] .sarde-search-modal`.
+
+The search button in the header is not part of the modal. Style it with the `.sarde-search-trigger` class.
 
 ## Search highlighting
 

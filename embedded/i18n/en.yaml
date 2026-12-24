@@ -78,7 +78,7 @@ search:
   kbd_close: "to close"
   full_search: "Full Search"
   switch_full_search: "Switch to Full Search"
-  # Runtime strings resolved into the search modal script. {count}, {term}
+  # The search plugin sends every string of this group to the search modal. {count}, {term}
   # and {min} are substituted client-side; keep them verbatim in translations.
   recent: "Recent"
   clear: "Clear"
@@ -100,6 +100,8 @@ search:
   more_sections_one: "Show {count} more section"
   more_sections_other: "Show {count} more sections"
   loading: "Loading results"
+  filters: "Sections"
+  index_unavailable: "The search index is not available."
 
 theme:
   selection: "Theme selection"

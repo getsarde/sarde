@@ -155,7 +155,7 @@ Any key can be overridden. These are the groups:
 | Group | Keys |
 |-------|------|
 | `nav` | `previous`, `next`, `newer`, `older`, `newer_posts`, `older_posts`, `toc`, `toc_label`, `toc_overview`, `overview`, `search`, `draft`, `reading_time`, `language`, `version`, `version_latest`, `back_to_top`, `skip_to_content`, `menu`, `collapse_sidebar`, `expand_sidebar`, `toggle_section`, `pagination`, `main_nav`, `post_nav`, `docs_nav`, `sidebar`, `center_content`, `breadcrumb`, `section_nav`, `page_nav`, `footer`, `opens_new_tab` |
-| `search` | `results`, `no_results`, `close`, `tip_typos`, `tip_keywords`, `kbd_navigate`, `kbd_select`, `kbd_close`, `full_search`, `switch_full_search`, plus runtime strings such as `recent`, `type_to_search`, and `results_count_one`. See [Search](/guides/search/) |
+| `search` | `results`, `no_results`, `close`, `tip_typos`, `tip_keywords`, `kbd_navigate`, `kbd_select`, `kbd_close`, `full_search`, `switch_full_search`, `recent`, `type_to_search`, `results_count_one`, and others. See the [search plugin](/plugins/search/#ui-strings) for every key |
 | `theme` | `selection`, `light`, `system`, `dark` |
 | `taxonomy` | `post`, `posts`, `tags`, `authors` |
 | `blog` | `featured`, `page`, `of` |

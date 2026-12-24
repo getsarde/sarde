@@ -286,6 +286,7 @@
 	  height: 16px;
 	  color: var(--sd-text-subtle);
 	  flex-shrink: 0;
+	  opacity: 0.5;
 	}
 
 	.sarde-breadcrumbs [aria-current="page"] {

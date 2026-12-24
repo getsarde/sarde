@@ -22,7 +22,9 @@
       "inert=" + document.querySelectorAll("[inert]").length,
       "open-dialogs=" + document.querySelectorAll("dialog[open]").length
     ];
-    if (document.querySelector("#sarde-search-modal.open")) parts.push("search-modal-open");
+    // The dialog of the search modal is in a shadow root, which dialog[open] does not reach.
+    var search = document.getElementById("sarde-search-modal");
+    if (search && search.opened) parts.push("search-modal-open");
     return parts.join(" ");
   }
 

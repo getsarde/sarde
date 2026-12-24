@@ -49,11 +49,13 @@ func TestBuild_SearchEnabled_DefaultShipsEverything(t *testing.T) {
 
 	for _, want := range []string{
 		`class="sarde-search-trigger"`,
-		`id="sarde-search-modal"`,
+		`<lantern-modal id="sarde-search-modal"`,
 		`/assets/js/static-search.js`,
 		`window.__SARDE__.pluginConfig.search=`,
 		`"recent":"Recent"`,
-		`"results_count_other":"{count} results for '{term}'"`,
+		`"resultsCount_other":"{count} results for '{term}'"`,
+		`"search":"Search"`,
+		`"stemmer":"en"`,
 	} {
 		if !strings.Contains(homeHTML, want) {
 			t.Errorf("expected %q in home HTML", want)
@@ -148,20 +150,15 @@ func TestBuild_SearchHighlighter_PluginConfigSignal(t *testing.T) {
 	}
 
 	runtime := readFixture(t, distDir, "assets/js/static-search.js")
-	for _, want := range []string{"function withQuery(", "function highlighterOn(", `pluginConfig.search_highlighter`, `"/assets/vendor/lantern/"`, `"lantern-search.js"`} {
+	for _, want := range []string{`"query-param": pluginConfig.search_highlighter`, `"/assets/vendor/lantern/"`, `"lantern-ui.js"`, `"lantern-ui-loader.js"`} {
 		if !strings.Contains(runtime, want) {
 			t.Errorf("static-search.js should contain %q", want)
 		}
 	}
-	// The tokenizer and the ranking are the library's: the modal script
-	// keeps no copy of them.
-	for _, gone := range []string{"function groupHits(", "function rankGroups(", "function searchPages(", "function createTokenizer(", "orama"} {
-		if strings.Contains(runtime, gone) {
-			t.Errorf("static-search.js should not contain %q", gone)
+	for _, name := range []string{"lantern-search.js", "lantern-ui.js", "lantern-ui-loader.js"} {
+		if !fileExists(filepath.Join(distDir, "assets", "vendor", "lantern", name)) {
+			t.Errorf("expected assets/vendor/lantern/%s", name)
 		}
-	}
-	if !fileExists(filepath.Join(distDir, "assets", "vendor", "lantern", "lantern-search.js")) {
-		t.Error("expected assets/vendor/lantern/lantern-search.js")
 	}
 	if !fileExists(filepath.Join(distDir, "assets", "vendor", "lantern", "stemmers", "en.js")) {
 		t.Error("expected assets/vendor/lantern/stemmers/en.js")

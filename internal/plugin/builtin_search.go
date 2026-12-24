@@ -23,15 +23,20 @@ var searchRuntimeScripts = []string{
 }
 
 // searchVendorPrefix is where a built site gets the search library
-// (lantern-search.js) and the stemmer modules (stemmers/<base>.js), which
-// static-search.js imports from there. The files in search_assets are copies
-// of a lantern-search build: its `pnpm vendor` script writes them.
+// (lantern-search.js), its search modal (lantern-ui.js, and the loader a page
+// loads first, lantern-ui-loader.js) and the stemmer modules
+// (stemmers/<base>.js). static-search.js imports from there. These files of
+// search_assets are copies of a lantern-search build: its `pnpm vendor`
+// script writes them.
 const searchVendorPrefix = "assets/vendor/lantern/"
 
 // searchStringKeys lists the i18n keys (minus the "search." prefix) resolved
-// into pluginConfig.search.strings for the modal runtime. static-search.js
-// keeps an English fallback for each, so a missing key degrades gracefully.
+// into pluginConfig.search.strings for the search modal, which names them in
+// camel case (see searchModalKey). The modal shows its own English text for a
+// key that is not sent.
 var searchStringKeys = []string{
+	"results", "no_results", "close", "tip_typos", "tip_keywords",
+	"kbd_navigate", "kbd_select", "kbd_close", "filters", "index_unavailable",
 	"recent", "clear", "type_to_search", "min_length", "filter_all",
 	"try_all_sections", "results_count_one", "results_count_other",
 	"full_search", "switch_full_search", "simple_search", "switch_simple_search",
@@ -50,6 +55,24 @@ var (
 	searchExtraPluralForms = []string{"zero", "two", "few", "many"}
 )
 
+// searchModalKey gives the name the search modal knows a string by: camel
+// case, with the plural form kept after an underscore ("results_count_one"
+// is "resultsCount_one").
+func searchModalKey(key string) string {
+	form := ""
+	for _, base := range searchPluralKeys {
+		if rest, ok := strings.CutPrefix(key, base+"_"); ok {
+			key, form = base, "_"+rest
+			break
+		}
+	}
+	words := strings.Split(key, "_")
+	for i, w := range words[1:] {
+		words[i+1] = strings.ToUpper(w[:1]) + w[1:]
+	}
+	return strings.Join(words, "") + form
+}
+
 func newSearchPlugin(cfg map[string]any) *Plugin {
 	cache := &searchDocCache{}
 
@@ -65,21 +88,32 @@ func newSearchPlugin(cfg map[string]any) *Plugin {
 		if s, ok := scriptByLang[lang]; ok {
 			return s
 		}
-		strs := make(map[string]string, len(searchStringKeys))
+		strs := make(map[string]string, len(searchStringKeys)+1)
+		send := func(name, key string) {
+			// A key with no string anywhere resolves to itself.
+			if v := ctx.T(lang, key); v != key {
+				strs[name] = v
+			}
+		}
+		send("search", "nav.search")
 		for _, key := range searchStringKeys {
-			strs[key] = ctx.T(lang, "search."+key)
+			send(searchModalKey(key), "search."+key)
 		}
 		for _, base := range searchPluralKeys {
 			for _, form := range searchExtraPluralForms {
 				key := base + "_" + form
 				if v, ok := ctx.TOwn(lang, "search."+key); ok {
-					strs[key] = v
+					strs[searchModalKey(key)] = v
 				}
 			}
 		}
-		// "stemmers" names the stemmer modules that exist, so the runtime
-		// requests one only for a language that has it.
-		jsonBytes, _ := json.Marshal(map[string]any{"strings": strs, "stemmers": searchStemmerLangs()})
+		// "stemmer" names the stemmer module of the page's language. It is
+		// left out for a language without one, so that none is requested.
+		search := map[string]any{"strings": strs}
+		if stemmer := searchStemmerModule(lang); stemmer != "" {
+			search["stemmer"] = stemmer
+		}
+		jsonBytes, _ := json.Marshal(search)
 		// Merge form: other plugins (clientplugins, telescope) share
 		// window.__SARDE__.pluginConfig and must not be clobbered.
 		s := template.JS(
@@ -458,12 +492,9 @@ func writeSearchAssets(ctx *BuildDoneContext, byLang map[string][]searchDocument
 		}
 		rel := strings.TrimPrefix(path, "search_assets/")
 		var dest string
-		switch rel {
-		case "lantern-search.js":
-			dest = searchVendorPrefix + "lantern-search.js"
-		case "static-search.js":
-			dest = "assets/js/static-search.js"
-		default:
+		if strings.HasPrefix(rel, "lantern-") {
+			dest = searchVendorPrefix + rel
+		} else {
 			dest = "assets/js/" + rel
 		}
 		return ctx.WriteFile(dest, data)
@@ -473,16 +504,12 @@ func writeSearchAssets(ctx *BuildDoneContext, byLang map[string][]searchDocument
 	}
 
 	// Copy only the stemmer modules matching the emitted index lanes. A
-	// language without a module simply gets none; the client knows the list
-	// (pluginConfig.search.stemmers) and matches words as written.
-	available := make(map[string]bool)
-	for _, base := range searchStemmerLangs() {
-		available[base] = true
-	}
+	// language without a module gets none, and its words are matched as
+	// written.
 	copied := make(map[string]bool, len(byLang))
 	for lang := range byLang {
-		base := searchLangBase(lang)
-		if !available[base] || copied[base] {
+		base := searchStemmerModule(lang)
+		if base == "" || copied[base] {
 			continue
 		}
 		data, err := fs.ReadFile(searchAssetsFS, "search_assets/stemmers/"+base+".js")
@@ -523,8 +550,7 @@ func searchStemmerLangs() []string {
 
 // searchLangBase gives the name of the stemmer module of a site language:
 // its base subtag ("pt-BR" and "pt_br" both map to "pt"), with Bokmal ("nb")
-// and Nynorsk ("nn") mapped to the Norwegian module. The client's stemmer
-// module lookup in static-search.js does the same.
+// and Nynorsk ("nn") mapped to the Norwegian module.
 func searchLangBase(lang string) string {
 	lang = strings.ToLower(lang)
 	if i := strings.IndexAny(lang, "-_"); i >= 0 {
@@ -534,6 +560,21 @@ func searchLangBase(lang string) string {
 		return "no"
 	}
 	return lang
+}
+
+// searchStemmerModule names the stemmer module of a site language, or ""
+// when it has none. A page without a language is in the "en" index.
+func searchStemmerModule(lang string) string {
+	if lang == "" {
+		lang = "en"
+	}
+	base := searchLangBase(lang)
+	for _, available := range searchStemmerLangs() {
+		if available == base {
+			return base
+		}
+	}
+	return ""
 }
 
 func appendUniqueScript(list []string, item string) []string {

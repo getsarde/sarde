@@ -6,8 +6,8 @@
 // lantern-search.js and stemmers/ are copies of a build of lantern-search
 // (https://github.com/frostybee/lantern), which has the tests of the
 // tokenizer, the ranking and the snippets in every language. These tests
-// check only that the copies load and that they answer the calls
-// static-search.js makes, with the documents a Sarde build writes.
+// check only that the copies load, that they fit together, and that the
+// library searches the documents a Sarde build writes.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
@@ -16,11 +16,11 @@ import { fileURLToPath } from "node:url";
 
 const assets = new URL("../../search_assets/", import.meta.url);
 const lantern = await import(new URL("lantern-search.js", assets));
-const modal = readFileSync(new URL("static-search.js", assets), "utf8");
+const glue = readFileSync(new URL("static-search.js", assets), "utf8");
 const stemmerFiles = readdirSync(new URL("stemmers/", assets)).filter((name) => name.endsWith(".js"));
 const stemmerCodes = stemmerFiles.map((name) => name.slice(0, -3));
 
-// searchFor makes the search of a site as static-search.js does: pages are
+// searchFor makes the search of a site as the modal does: pages are
 // given as { title, content, headings, ...fields }, where a heading is
 // [title, text], and get the URLs /p0/, /p1/ and so on.
 async function searchFor(lang, pages) {
@@ -40,11 +40,32 @@ async function searchFor(lang, pages) {
 
 const titles = (found) => found.pages.map((p) => p.page.title);
 
-test("the library has every function static-search.js calls", () => {
-  const called = new Set([...modal.matchAll(/\b(?:lantern|lib)\.(\w+)\(/g)].map((m) => m[1]));
-  assert.deepEqual([...called].sort(), ["createSearch", "snippetWindows", "spanWords", "stemmerModule"]);
-  for (const name of called) assert.equal(typeof lantern[name], "function", `lantern-search.js exports ${name}`);
-  assert.match(modal, /assets\/vendor\/lantern\//, "the modal imports from the folder the build writes");
+// The modal needs a browser, so it is not loaded here: lantern-search tests it
+// in one. These two tests check that the copied files fit together.
+test("the modal imports the library from the file next to it, which exports what it uses", () => {
+  const ui = readFileSync(new URL("lantern-ui.js", assets), "utf8");
+  const imports = [...ui.matchAll(/import\s*\{([^}]*)\}\s*from\s*"([^"]+)"/g)];
+  assert.ok(imports.length > 0, "lantern-ui.js imports the library");
+  for (const [, names, from] of imports) {
+    assert.equal(from, "./lantern-search.js");
+    for (const name of names.split(",").map((n) => n.trim().split(/\s+as\s+/)[0]).filter(Boolean)) {
+      assert.equal(typeof lantern[name], "function", `lantern-search.js exports ${name}`);
+    }
+  }
+  assert.match(ui, /lantern-modal/, "it defines the element Search.html uses");
+});
+
+test("the loader exports what static-search.js calls, and sets only attributes the modal reads", async () => {
+  const loader = await import(new URL("lantern-ui-loader.js", assets));
+  const called = [...glue.matchAll(/\bloader\.(\w+)\(/g)].map((m) => m[1]);
+  assert.deepEqual(called, ["bindSearch"]);
+  assert.equal(typeof loader.bindSearch, "function");
+  assert.match(glue, /assets\/vendor\/lantern\//, "it imports from the folder the build writes");
+  const ui = readFileSync(new URL("lantern-ui.js", assets), "utf8");
+  for (const name of ["src", "stemmer", "filters", "strings", "storage-key", "query-param"]) {
+    assert.ok(glue.includes(name), `static-search.js sets ${name}`);
+    assert.ok(ui.includes(name), `lantern-ui.js reads ${name}`);
+  }
 });
 
 test("static-search.js is valid JavaScript", () => {

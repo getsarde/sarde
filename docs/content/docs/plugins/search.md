@@ -41,7 +41,11 @@ Each heading on the page generates an additional document with the heading text 
 | `search-index.fr.json` | Search index for French (one file per language) |
 | `assets/vendor/lantern/lantern-search.js` | Lantern search library (ES module) |
 | `assets/vendor/lantern/stemmers/<lang>.js` | Word-form rules, one file for each language of the site that has them |
-| `assets/js/static-search.js` | Search modal script |
+| `assets/vendor/lantern/lantern-ui.js` | Search modal, a web component |
+| `assets/vendor/lantern/lantern-ui-loader.js` | Binds the search button and the shortcut, and loads the modal on first use |
+| `assets/js/static-search.js` | Gives the modal the settings of the site |
+
+A page loads the last two files, about 2 KB together when compressed. The browser requests the modal, the library, the index and the word-form rules when the reader first reaches for search.
 
 ## Configuration
 
@@ -84,10 +88,20 @@ To hide the header button only, set `header.search: false`. The index, the runti
 
 ## UI strings
 
-The modal's server-rendered labels and its runtime strings all resolve through the `search.*` i18n keys. The runtime strings are injected per page language as `window.__SARDE__.pluginConfig.search.strings`, and the script keeps an English fallback for each key, so a missing translation never breaks the UI.
+The modal's labels resolve through the `search.*` i18n keys, except its name and placeholder, which use `nav.search`. They are sent per page language in `window.__SARDE__.pluginConfig.search.strings`. The modal has its own English text for a key with no translation in any layer.
 
 | Key | Default | Notes |
 |-----|---------|-------|
+| `search.results` | Search results | Accessible label of the results list |
+| `search.no_results` | No results found. | Empty state |
+| `search.tip_typos` | Check for typos in your search term | Empty state tip |
+| `search.tip_keywords` | Try using different or more general keywords | Empty state tip |
+| `search.close` | Close | Accessible label of the close button |
+| `search.kbd_navigate` | to navigate | Key hint for the arrow keys |
+| `search.kbd_select` | to select | Key hint for Enter |
+| `search.kbd_close` | to close | Key hint for Escape |
+| `search.filters` | Sections | Accessible label of the section filter chips |
+| `search.index_unavailable` | The search index is not available. | Shown when the index cannot be loaded |
 | `search.recent` | Recent | Recent searches header |
 | `search.clear` | Clear | Clears recent searches |
 | `search.type_to_search` | Type to start searching | Empty initial state |
@@ -97,9 +111,9 @@ The modal's server-rendered labels and its runtime strings all resolve through t
 | `search.results_count_one` | {count} result for '{term}' | Results header, singular |
 | `search.results_count_other` | {count} results for '{term}' | Results header, plural |
 | `search.full_search` | Full Search | Mode toggle label |
-| `search.switch_full_search` | Switch to Full Search | Mode toggle accessible label |
+| `search.switch_full_search` | Switch to Full Search | Mode toggle tooltip |
 | `search.simple_search` | Simple Search | Mode toggle label in full mode |
-| `search.switch_simple_search` | Switch to Simple Search | Mode toggle accessible label in full mode |
+| `search.switch_simple_search` | Switch to Simple Search | Mode toggle tooltip in full mode |
 | `search.fuzzy_match` | Fuzzy match | Tooltip on the `~` badge |
 | `search.preview` | Preview | Preview pane header |
 | `search.open_page` | Open page | Preview pane link label |

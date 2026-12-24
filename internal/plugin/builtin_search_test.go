@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"html/template"
 	"io/fs"
-	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -486,7 +485,14 @@ func TestSearch_BuildDoneWritesVendorAssets(t *testing.T) {
 		t.Fatalf("searchBuildDone: %v", err)
 	}
 
-	for _, rel := range []string{"assets/vendor/lantern/lantern-search.js", "assets/js/static-search.js", "search-index.en.json"} {
+	for _, rel := range []string{
+		"assets/vendor/lantern/lantern-search.js",
+		"assets/vendor/lantern/lantern-ui.js",
+		"assets/vendor/lantern/lantern-ui-loader.js",
+		"assets/vendor/lantern/stemmers/en.js",
+		"assets/js/static-search.js",
+		"search-index.en.json",
+	} {
 		if _, err := readTestFile(outDir, rel); err != nil {
 			t.Errorf("missing %s: %v", rel, err)
 		}
@@ -706,31 +712,20 @@ func TestSearch_BeforeRenderAppendsScripts(t *testing.T) {
 	if !strings.Contains(script, "window.__SARDE__.pluginConfig.search=") {
 		t.Errorf("strings script should assign pluginConfig.search, got: %s", script)
 	}
-	// Without a string table the raw key comes through; the client treats a
-	// "search."-prefixed value as unresolved and falls back to English.
-	if !strings.Contains(script, `"recent":"search.recent"`) {
-		t.Errorf("expected raw key fallback for recent, got: %s", script)
+	// Without a string table every key resolves to itself. None is sent, and
+	// the modal shows its own English text.
+	if strings.Contains(script, "search.recent") || !strings.Contains(script, `"strings":{}`) {
+		t.Errorf("an unresolved key should not be sent, got: %s", script)
 	}
 }
 
-// The runtime requests a stemmer module only for a language in this list, so
-// it must name exactly the embedded modules, on every page language.
-func TestSearch_BeforeRenderListsStemmerModules(t *testing.T) {
-	entries, err := fs.ReadDir(searchAssetsFS, "search_assets/stemmers")
-	if err != nil {
-		t.Fatalf("read embedded stemmers: %v", err)
-	}
-	var want []string
-	for _, e := range entries {
-		want = append(want, strings.TrimSuffix(e.Name(), ".js"))
-	}
-	sort.Strings(want)
-	if len(want) == 0 {
-		t.Fatal("no embedded stemmer modules")
-	}
-
+// The page names the stemmer module of its language only when that module
+// exists, so that the modal requests no missing file.
+func TestSearch_BeforeRenderNamesTheStemmerModule(t *testing.T) {
 	p := newSearchPlugin(nil)
-	for _, lang := range []string{"", "en", "ja"} {
+	for lang, want := range map[string]string{
+		"": "en", "en": "en", "pt-BR": "pt", "pt_br": "pt", "nb": "no", "nn": "no", "ja": "", "sk": "",
+	} {
 		rd := &engine.RouteData{}
 		err := p.Hooks.BeforeRender(&BeforeRenderContext{
 			Page:      &engine.Page{PageIdentity: engine.PageIdentity{Title: "X"}, PageI18n: engine.PageI18n{Lang: lang}},
@@ -742,13 +737,32 @@ func TestSearch_BeforeRenderListsStemmerModules(t *testing.T) {
 		script := string(rd.InlineScripts[0])
 		raw := strings.TrimSuffix(script[strings.Index(script, "pluginConfig.search=")+len("pluginConfig.search="):], ";")
 		var cfg struct {
-			Stemmers []string `json:"stemmers"`
+			Stemmer string `json:"stemmer"`
 		}
 		if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
 			t.Fatalf("lang %q: config is not JSON: %v\n%s", lang, err, raw)
 		}
-		if !reflect.DeepEqual(cfg.Stemmers, want) {
-			t.Errorf("lang %q: stemmers = %v, want %v", lang, cfg.Stemmers, want)
+		if cfg.Stemmer != want {
+			t.Errorf("lang %q: stemmer = %q, want %q", lang, cfg.Stemmer, want)
+		}
+		if want != "" {
+			if _, err := fs.Stat(searchAssetsFS, "search_assets/stemmers/"+want+".js"); err != nil {
+				t.Errorf("lang %q: %v", lang, err)
+			}
+		}
+	}
+}
+
+func TestSearchModalKey(t *testing.T) {
+	for key, want := range map[string]string{
+		"recent":              "recent",
+		"no_results":          "noResults",
+		"switch_full_search":  "switchFullSearch",
+		"results_count_one":   "resultsCount_one",
+		"matches_in_page_few": "matchesInPage_few",
+	} {
+		if got := searchModalKey(key); got != want {
+			t.Errorf("searchModalKey(%q) = %q, want %q", key, got, want)
 		}
 	}
 }
@@ -824,14 +838,14 @@ func TestSearch_BeforeRenderSendsTheLanguagesOwnPluralForms(t *testing.T) {
 	}
 
 	ar := render("ar")
-	if !strings.Contains(ar, `"results_count_few":"{count} نتائج"`) {
+	if !strings.Contains(ar, `"resultsCount_few":"{count} نتائج"`) {
 		t.Errorf("ar script should carry its few form: %s", ar)
 	}
-	if !strings.Contains(ar, `"matches_in_page_many":"{count} تطابقًا"`) {
+	if !strings.Contains(ar, `"matchesInPage_many":"{count} تطابقًا"`) {
 		t.Errorf("ar script should carry its many form: %s", ar)
 	}
 	// A form the language does not define is left out (the runtime uses _other).
-	if strings.Contains(ar, "results_count_zero") || strings.Contains(ar, "results_count_two") {
+	if strings.Contains(ar, "resultsCount_zero") || strings.Contains(ar, "resultsCount_two") {
 		t.Errorf("ar script should leave out undefined forms: %s", ar)
 	}
 	// Another language's forms do not leak in.
@@ -859,7 +873,7 @@ func TestSearch_StringKeysExistInEmbeddedI18n(t *testing.T) {
 	for _, key := range searchStringKeys {
 		full := "search." + key
 		if got := st.Resolve("en", full); got == full || got == "" {
-			t.Errorf("embedded/i18n/en.yaml is missing %q (used by static-search.js)", full)
+			t.Errorf("embedded/i18n/en.yaml is missing %q (shown by the search modal)", full)
 		}
 	}
 	// Placeholder contract: the client substitutes these names verbatim.

@@ -20,9 +20,12 @@ EMBEDDED ASSETS: SEARCH
 The search plugin embeds the following browser scripts and copies them into
 built sites (internal/plugin/search_assets).
 
-Component: lantern-search (lantern-search.js)
-           The search library: tokenizer, index, ranking and snippets. The
-           header of the file names the version and commit it was built from.
+Component: lantern-search (lantern-search.js, lantern-ui.js and
+           lantern-ui-loader.js)
+           The search library: tokenizer, index, ranking and snippets, and
+           its search modal, whose icons are from Lucide (listed above). The
+           header of the first two files names the version and commit they
+           were built from.
 Source:    https://github.com/frostybee/lantern
 License:   MIT (same terms as the MIT section below)
 Copyright: Copyright (c) 2026 FrostyBee
