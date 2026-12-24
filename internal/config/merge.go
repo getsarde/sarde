@@ -105,6 +105,11 @@ func Resolve(opts ResolveOptions) (*SiteConfig, error) {
 	// plugins; everything downstream then only ever sees canonical slugs.
 	normalizePluginSlugs(&cfg.Plugins, opts.KnownPlugins)
 
+	// After the environment layer, so that the old value is accepted from
+	// SARDE_SEARCH_PROVIDER too, and before Validate, which knows only the
+	// new one.
+	normalizeSearchProvider(&cfg.Search)
+
 	// Normalize fields that accept multiple input forms. theme.date_format is
 	// deliberately NOT normalized here: the dateFormat template function needs
 	// the raw preset name ("short"/"long"/"iso") to pick a locale-aware CLDR
@@ -539,6 +544,17 @@ func codeThemeDeprecations(u *SiteConfig) []string {
 		msgs = append(msgs, "theme.code_dark is deprecated and has no effect; set themes.dark in kazari.config.yaml")
 	}
 	return msgs
+}
+
+// normalizeSearchProvider accepts "orama", the value search.provider had
+// while the search ran on Orama, as a deprecated name for "lantern", the
+// library that replaced it, and warns. Sites wrote the old value because the
+// default config and the documentation showed it.
+func normalizeSearchProvider(s *SearchSettings) {
+	if s.Provider == "orama" {
+		devlog.Warn("config", `search.provider "orama" is deprecated; use "lantern"`)
+		s.Provider = "lantern"
+	}
 }
 
 // inertKeyDeprecations returns a warning for each key the user's sarde.yaml

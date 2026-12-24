@@ -5,9 +5,11 @@ import (
 	"testing"
 )
 
-// TestSearchRuntime runs the Node tests of the search runtime's tokenizer and
-// ranking (testdata/search). The runtime is browser JavaScript with no Go
-// counterpart, so this is where its behavior in each language is checked.
+// TestSearchRuntime runs the Node tests of the search files in search_assets
+// (testdata/search): that the copies of the lantern-search library and its
+// stemmer modules load, and that they answer the calls static-search.js
+// makes. The library's own repository has the tests of its behavior in each
+// language.
 func TestSearchRuntime(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {

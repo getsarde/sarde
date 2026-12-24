@@ -94,6 +94,7 @@ A value that is neither empty nor a recognized date is an error, and the build r
 | `summary` | string | inferred | Page summary. Falls back to `description`, then to the first paragraph truncated to [`content.summary_length`](/reference/configuration/content/#content) words. |
 | `render` | bool | - | Whether to render this page. Treated as `true` when unset. Set to `false` to process the page in the content pipeline without generating an output file. |
 | `pagefind` | bool | - | Include this page in the search index. Treated as `true` when unset. |
+| `search_weight` | number | `1` | How much the page counts in search results. Below `1` lists it lower, above `1` higher. Must be above `0`. See [Search](/guides/search/#ranking-a-page-lower-or-higher). |
 | `featured` | bool | `false` | List the post in the Featured section above the posts on the default blog list (the `blog/list` template). |
 | `robots` | string | - | Value for the page's `<meta name="robots">` tag, e.g. `noindex` or `noindex,nofollow`. When unset, no robots meta is emitted, except on pagination pages beyond page 1, which default to `noindex,follow`. |
 | `show_updated` | bool | - | Show the "last updated" date on this page. Set to `false` to hide it. This gates display only: the timestamp is still resolved, so sitemap `lastmod`, SEO `dateModified`, and feed timestamps stay correct. |

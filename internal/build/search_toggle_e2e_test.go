@@ -148,10 +148,23 @@ func TestBuild_SearchHighlighter_PluginConfigSignal(t *testing.T) {
 	}
 
 	runtime := readFixture(t, distDir, "assets/js/static-search.js")
-	for _, want := range []string{"function withQuery(", "function highlighterOn(", `pluginConfig.search_highlighter`, "function groupHits(", "function rankGroups(", "function searchPages(", "function createTokenizer("} {
+	for _, want := range []string{"function withQuery(", "function highlighterOn(", `pluginConfig.search_highlighter`, `"/assets/vendor/lantern/"`, `"lantern-search.js"`} {
 		if !strings.Contains(runtime, want) {
 			t.Errorf("static-search.js should contain %q", want)
 		}
+	}
+	// The tokenizer and the ranking are the library's: the modal script
+	// keeps no copy of them.
+	for _, gone := range []string{"function groupHits(", "function rankGroups(", "function searchPages(", "function createTokenizer(", "orama"} {
+		if strings.Contains(runtime, gone) {
+			t.Errorf("static-search.js should not contain %q", gone)
+		}
+	}
+	if !fileExists(filepath.Join(distDir, "assets", "vendor", "lantern", "lantern-search.js")) {
+		t.Error("expected assets/vendor/lantern/lantern-search.js")
+	}
+	if !fileExists(filepath.Join(distDir, "assets", "vendor", "lantern", "stemmers", "en.js")) {
+		t.Error("expected assets/vendor/lantern/stemmers/en.js")
 	}
 
 	// Highlighter off: the slug must not be advertised.

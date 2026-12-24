@@ -280,6 +280,86 @@ func TestSearch_PagefindFrontmatterExcludes(t *testing.T) {
 	}
 }
 
+// search_weight (frontmatter, or a section's cascade, both in Params) is
+// written as the weight of the page document only: the search library applies
+// a page's weight to its sections. Unset and 1 write nothing. A value that is
+// not a number above 0 warns and writes nothing.
+func TestSearch_SearchWeight(t *testing.T) {
+	outDir := t.TempDir()
+	var warnings []engine.ValidationWarning
+
+	page := func(title string, weight any) *engine.Page {
+		p := &engine.Page{
+			PageIdentity: engine.PageIdentity{Title: title, RelPermalink: "/" + title + "/", Permalink: "/" + title + "/", FilePath: title + ".md"},
+			PageContent: engine.PageContent{
+				Content:  template.HTML(`<p>intro</p><h2 id="first">First</h2><p>text</p>`),
+				Headings: []engine.Heading{{ID: "first", Text: "First", Level: 2}},
+			},
+		}
+		if weight != nil {
+			p.Params = map[string]any{"search_weight": weight}
+		}
+		return p
+	}
+	ctx := &BuildDoneContext{
+		Config:    config.Defaults(),
+		OutputDir: outDir,
+		Site:      &engine.SiteContext{BaseURL: "https://example.com"},
+		Pages: []*engine.Page{
+			page("plain", nil),
+			page("half", 0.5),
+			page("double", 2), // a whole number in YAML arrives as an int through a cascade
+			page("one", 1.0),
+			page("zero", 0),
+			page("negative", -1.5),
+			page("word", "low"),
+		},
+	}
+	ctx.SetWarnings(&warnings)
+
+	if err := searchBuildDone(ctx, nil, &searchDocCache{}); err != nil {
+		t.Fatalf("searchBuildDone failed: %v", err)
+	}
+	data, err := readTestFile(outDir, "search-index.en.json")
+	if err != nil {
+		t.Fatalf("reading search-index.en.json: %v", err)
+	}
+	var docs []searchDocument
+	if err := json.Unmarshal(data, &docs); err != nil {
+		t.Fatalf("unmarshaling search index: %v", err)
+	}
+
+	want := map[string]float64{"/half/": 0.5, "/double/": 2}
+	if len(docs) != 14 {
+		t.Fatalf("expected 14 documents (7 pages, each with a heading), got %d", len(docs))
+	}
+	for _, d := range docs {
+		if d.Weight != want[d.URL] {
+			t.Errorf("%s: weight = %v, want %v", d.URL, d.Weight, want[d.URL])
+		}
+	}
+	// A document without a weight has no such key: the library reads that as 1.
+	if got := strings.Count(string(data), `"weight":`); got != 2 {
+		t.Errorf(`index has %d "weight" keys, want 2: %s`, got, data)
+	}
+
+	var warned []string
+	for _, w := range warnings {
+		if w.Field != "search_weight" {
+			t.Errorf("unexpected warning: %+v", w)
+			continue
+		}
+		if !strings.Contains(w.Message, "search_weight must be a number above 0") {
+			t.Errorf("warning for %s = %q", w.File, w.Message)
+		}
+		warned = append(warned, w.File)
+	}
+	sort.Strings(warned)
+	if got := strings.Join(warned, ","); got != "negative.md,word.md,zero.md" {
+		t.Errorf("warned files = %q, want negative.md,word.md,zero.md", got)
+	}
+}
+
 // A render: false page is never written, and a fallback copy repeats a
 // default-language page, so neither is indexed.
 func TestSearch_SkipsUnrenderedAndFallbackPages(t *testing.T) {
@@ -406,7 +486,7 @@ func TestSearch_BuildDoneWritesVendorAssets(t *testing.T) {
 		t.Fatalf("searchBuildDone: %v", err)
 	}
 
-	for _, rel := range []string{"assets/vendor/orama/orama.esm.js", "assets/js/static-search.js", "search-index.en.json"} {
+	for _, rel := range []string{"assets/vendor/lantern/lantern-search.js", "assets/js/static-search.js", "search-index.en.json"} {
 		if _, err := readTestFile(outDir, rel); err != nil {
 			t.Errorf("missing %s: %v", rel, err)
 		}
@@ -460,12 +540,12 @@ func TestSearch_StemmersCopiedPerLanguageLane(t *testing.T) {
 	// Lanes en, pt-BR, nb, uk and ca have vendored stemmers (en.js, pt.js via
 	// base subtag, no.js for Bokmal, uk.js, ca.js); tlh has none and must not fail
 	// the build.
-	for _, rel := range []string{"assets/vendor/orama/stemmers/en.js", "assets/vendor/orama/stemmers/pt.js", "assets/vendor/orama/stemmers/no.js", "assets/vendor/orama/stemmers/uk.js", "assets/vendor/orama/stemmers/ca.js"} {
+	for _, rel := range []string{"assets/vendor/lantern/stemmers/en.js", "assets/vendor/lantern/stemmers/pt.js", "assets/vendor/lantern/stemmers/no.js", "assets/vendor/lantern/stemmers/uk.js", "assets/vendor/lantern/stemmers/ca.js"} {
 		if _, err := readTestFile(outDir, rel); err != nil {
 			t.Errorf("missing %s: %v", rel, err)
 		}
 	}
-	for _, rel := range []string{"assets/vendor/orama/stemmers/fr.js", "assets/vendor/orama/stemmers/tlh.js", "assets/vendor/orama/stemmers/nb.js"} {
+	for _, rel := range []string{"assets/vendor/lantern/stemmers/fr.js", "assets/vendor/lantern/stemmers/tlh.js", "assets/vendor/lantern/stemmers/nb.js"} {
 		if _, err := readTestFile(outDir, rel); err == nil {
 			t.Errorf("%s must not be copied (language not in any lane)", rel)
 		}
@@ -594,7 +674,7 @@ func TestSearch_SkipsVendorAssetsOnIncremental(t *testing.T) {
 	if _, err := readTestFile(outDir, "search-index.en.json"); err != nil {
 		t.Errorf("index must still be written on incremental: %v", err)
 	}
-	if _, err := readTestFile(outDir, "assets/vendor/orama/orama.esm.js"); err == nil {
+	if _, err := readTestFile(outDir, "assets/vendor/lantern/lantern-search.js"); err == nil {
 		t.Error("vendor assets must not be rewritten on incremental rebuilds")
 	}
 }

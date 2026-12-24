@@ -170,7 +170,7 @@ func collectCascade(page *engine.Page) map[string]any {
 func applyCascadeField(page *engine.Page, key string, value any) {
 	switch key {
 	case "layout", "template", "type",
-		"pagefind", "icon", "edit_url", "show_updated":
+		"pagefind", "search_weight", "icon", "edit_url", "show_updated":
 		if _, exists := page.Params[key]; !exists {
 			page.Params[key] = value
 		}

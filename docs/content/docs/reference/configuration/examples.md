@@ -239,7 +239,7 @@ images:
 
 search:
   enabled: true
-  provider: "orama"
+  provider: "lantern"
 
 analytics:
   provider: ""

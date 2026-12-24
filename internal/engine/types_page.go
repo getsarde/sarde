@@ -201,16 +201,17 @@ type FrontmatterIdentity struct {
 
 // FrontmatterMeta holds editorial and behavioral override fields.
 type FrontmatterMeta struct {
-	Draft       bool          `yaml:"draft"`
-	Description string        `yaml:"description"`
-	Image       string        `yaml:"image"`
-	Summary     string        `yaml:"summary"`
-	Render      *bool         `yaml:"render"`
-	Pagefind    *bool         `yaml:"pagefind"`
-	ShowUpdated *bool         `yaml:"show_updated"`
-	EditURL     *EditURLValue `yaml:"edit_url"`
-	Featured    bool          `yaml:"featured"` // listed in a blog list's Featured section
-	Robots      string        `yaml:"robots"`   // the page's robots meta tag, e.g. "noindex,follow"
+	Draft        bool          `yaml:"draft"`
+	Description  string        `yaml:"description"`
+	Image        string        `yaml:"image"`
+	Summary      string        `yaml:"summary"`
+	Render       *bool         `yaml:"render"`
+	Pagefind     *bool         `yaml:"pagefind"`
+	SearchWeight *float64      `yaml:"search_weight"` // how much the page counts in search results, 1 when unset
+	ShowUpdated  *bool         `yaml:"show_updated"`
+	EditURL      *EditURLValue `yaml:"edit_url"`
+	Featured     bool          `yaml:"featured"` // listed in a blog list's Featured section
+	Robots       string        `yaml:"robots"`   // the page's robots meta tag, e.g. "noindex,follow"
 }
 
 // FrontmatterSidebar holds sidebar presentation fields.

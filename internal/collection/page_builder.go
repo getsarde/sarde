@@ -304,6 +304,9 @@ func mapFrontmatterToParams(page *engine.Page, fm *engine.Frontmatter, fmMap map
 	if fm.Pagefind != nil {
 		page.Params["pagefind"] = *fm.Pagefind
 	}
+	if fm.SearchWeight != nil {
+		page.Params["search_weight"] = *fm.SearchWeight
+	}
 	if fm.Layout != "" {
 		page.Params["layout"] = fm.Layout
 	}

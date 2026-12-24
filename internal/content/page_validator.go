@@ -15,7 +15,7 @@ var knownFrontmatterKeys = map[string]bool{
 	"publish_date": true, "expiry_date": true, "aliases": true,
 	"layout": true, "type": true, "template": true,
 	"draft": true, "description": true, "image": true,
-	"summary": true, "render": true, "pagefind": true,
+	"summary": true, "render": true, "pagefind": true, "search_weight": true,
 	"show_updated": true, "edit_url": true,
 	"sidebar": true, "toc": true, "prev": true, "next": true,
 	"tags": true, "categories": true, "show_tags": true, "transparent": true,

@@ -149,7 +149,7 @@ Renders navigation links from [`footer.links`](/reference/configuration/site-and
 
 ### Search
 
-Hidden entirely when [`search.provider`](/reference/configuration/build-and-output/#search) is `"disabled"`. Renders a trigger button with a keyboard hint (Ctrl/Cmd+K) and a `<dialog>` modal containing the search input, results list, filters, and a full-search mode toggle. Scopes results by `.Version` and `.Lang` via `data-*` attributes read by the client-side Orama search script.
+Hidden entirely when [`search.enabled`](/reference/configuration/build-and-output/#search) is `false`. Renders a trigger button with a keyboard hint (Ctrl/Cmd+K) and a `<dialog>` modal containing the search input, results list, filters, and a full-search mode toggle. Scopes results by `.Version` and `.Lang` via `data-*` attributes read by the client-side search script.
 
 ### PageBanner
 

@@ -45,8 +45,8 @@ func TestDefaults_ReturnsPopulatedConfig(t *testing.T) {
 	if !BoolVal(cfg.Search.Enabled, false) {
 		t.Error("Search.Enabled should be true")
 	}
-	if cfg.Search.Provider != "orama" {
-		t.Errorf("Search.Provider = %q, want %q", cfg.Search.Provider, "orama")
+	if cfg.Search.Provider != "lantern" {
+		t.Errorf("Search.Provider = %q, want %q", cfg.Search.Provider, "lantern")
 	}
 	if cfg.Content.Dir != "content" {
 		t.Errorf("Content.Dir = %q, want %q", cfg.Content.Dir, "content")
@@ -746,6 +746,54 @@ func TestResolve_WarnsDeprecatedCodeThemes(t *testing.T) {
 	}
 	if len(msgs) != 0 {
 		t.Errorf("without sarde.yaml, warnings = %q, want none", msgs)
+	}
+}
+
+// search.provider was "orama" until the search moved to Lantern. The old
+// value still builds, as "lantern", with one warning, from sarde.yaml and
+// from the environment. The default does not warn.
+func TestResolve_SearchProviderOramaIsDeprecated(t *testing.T) {
+	var msgs []string
+	restore := devlog.SetSink(func(level, tag, msg string) {
+		if strings.Contains(msg, "search.provider") {
+			msgs = append(msgs, msg)
+		}
+	})
+	defer restore()
+	const want = `search.provider "orama" is deprecated; use "lantern"`
+
+	path := filepath.Join(t.TempDir(), "sarde.yaml")
+	if err := os.WriteFile(path, []byte("search:\n  provider: orama\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Resolve(ResolveOptions{ConfigPath: path, Strict: true})
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if cfg.Search.Provider != "lantern" {
+		t.Errorf("Search.Provider = %q, want %q", cfg.Search.Provider, "lantern")
+	}
+	if len(msgs) != 1 || msgs[0] != want {
+		t.Errorf("warnings = %q, want [%q]", msgs, want)
+	}
+
+	msgs = nil
+	t.Setenv("SARDETEST_SEARCH_PROVIDER", "orama")
+	cfg, err = Resolve(ResolveOptions{ConfigPath: filepath.Join(t.TempDir(), "sarde.yaml"), EnvPrefix: "SARDETEST"})
+	if err != nil {
+		t.Fatalf("Resolve with the environment variable: %v", err)
+	}
+	if cfg.Search.Provider != "lantern" || len(msgs) != 1 {
+		t.Errorf("from the environment: Search.Provider = %q, warnings = %q", cfg.Search.Provider, msgs)
+	}
+
+	msgs = nil
+	cfg, err = Resolve(ResolveOptions{ConfigPath: filepath.Join(t.TempDir(), "sarde.yaml")})
+	if err != nil {
+		t.Fatalf("Resolve without a file: %v", err)
+	}
+	if cfg.Search.Provider != "lantern" || len(msgs) != 0 {
+		t.Errorf("default: Search.Provider = %q, warnings = %q, want lantern and none", cfg.Search.Provider, msgs)
 	}
 }
 

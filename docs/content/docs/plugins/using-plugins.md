@@ -79,7 +79,7 @@ Plugin slugs are snake_case (`scroll_to_top`, `keyboard_nav`, and so on). Older 
 
 | Plugin | Type | Purpose |
 |--------|------|---------|
-| [`search`](/plugins/search) | Server | Builds the Orama offline search index. |
+| [`search`](/plugins/search) | Server | Builds the offline search index. |
 | [`seo`](/plugins/seo) | Server | Generates Open Graph, Twitter Card, and JSON-LD meta tags. |
 | [`sitemap`](/plugins/sitemap) | Server | Writes `sitemap.xml`. |
 | [`robots`](/plugins/robots) | Server | Writes `robots.txt`. |

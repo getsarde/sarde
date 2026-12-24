@@ -63,7 +63,7 @@ Outside a git repository, in a repository with no commits, or when git is not in
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `enabled` | bool | `true` | Enable site search. `false` removes the header button, the modal, the runtime script and the index. |
-| `provider` | string | `"orama"` | Search engine provider. Only `orama` is accepted. |
+| `provider` | string | `"lantern"` | Search engine provider. Only `lantern` is accepted. `orama` is deprecated: it builds as `lantern` with a warning. |
 
 ## `analytics`
 

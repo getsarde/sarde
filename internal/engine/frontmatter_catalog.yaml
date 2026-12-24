@@ -149,6 +149,12 @@ categories:
         label: Searchable
         description: Set to false to exclude this page from the search index.
 
+      - key: search_weight
+        type: float
+        label: Search Weight
+        description: How much this page counts in search results. Below 1 lists it lower, above 1 higher.
+        default: 1
+
       - key: featured
         type: bool
         label: Featured

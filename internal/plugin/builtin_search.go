@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"math"
 	"sort"
 	"strings"
 	"sync"
@@ -20,6 +21,12 @@ var searchAssetsFS embed.FS
 var searchRuntimeScripts = []string{
 	"/assets/js/static-search.js",
 }
+
+// searchVendorPrefix is where a built site gets the search library
+// (lantern-search.js) and the stemmer modules (stemmers/<base>.js), which
+// static-search.js imports from there. The files in search_assets are copies
+// of a lantern-search build: its `pnpm vendor` script writes them.
+const searchVendorPrefix = "assets/vendor/lantern/"
 
 // searchStringKeys lists the i18n keys (minus the "search." prefix) resolved
 // into pluginConfig.search.strings for the modal runtime. static-search.js
@@ -138,7 +145,11 @@ type searchDocument struct {
 	Breadcrumb  string   `json:"breadcrumb,omitempty"`
 	Kind        string   `json:"kind,omitempty"`
 	Anchor      string   `json:"anchor,omitempty"`
-	Lang        string   `json:"-"`
+	// Weight is set on a page document only, from search_weight in the
+	// page's frontmatter. The search library multiplies the score of the page
+	// and of its sections by it, and reads an absent weight as 1.
+	Weight float64 `json:"weight,omitempty"`
+	Lang   string  `json:"-"`
 }
 
 func searchBuildDone(ctx *BuildDoneContext, cfg map[string]any, cache *searchDocCache) error {
@@ -211,7 +222,19 @@ func searchBuildDone(ctx *BuildDoneContext, cfg map[string]any, cache *searchDoc
 			})
 		}
 
-		docs = append(docs, pageDocs[0])
+		// The weight is not part of the cached documents: a section's
+		// cascade can change it without changing the page's own digest.
+		pageDoc := pageDocs[0]
+		weight, err := searchWeight(page)
+		if err != nil {
+			ctx.AddWarning(engine.ValidationWarning{
+				File:    page.FilePath,
+				Field:   "search_weight",
+				Message: err.Error(),
+			})
+		}
+		pageDoc.Weight = weight
+		docs = append(docs, pageDoc)
 		for _, d := range pageDocs[1:] {
 			if seen[d.ID] {
 				continue
@@ -339,6 +362,40 @@ func buildSearchDocs(page *engine.Page, url string, maxLen int, opts SearchTextO
 	return docs, cut
 }
 
+// searchWeight reads a page's search_weight (frontmatter, or a section's
+// cascade): how much the page counts in search results next to the others.
+// Below 1 lists it lower, as for a changelog or an archive; above 1 higher.
+// It returns 0, which writes no weight, when the key is unset or is 1, and
+// an error naming the value when it is not a number above 0.
+func searchWeight(page *engine.Page) (float64, error) {
+	raw, ok := page.Params["search_weight"]
+	if !ok || raw == nil {
+		return 0, nil
+	}
+	var w float64
+	switch v := raw.(type) {
+	case float64:
+		w = v
+	case float32:
+		w = float64(v)
+	case int:
+		w = float64(v)
+	case int64:
+		w = float64(v)
+	case uint64:
+		w = float64(v)
+	default:
+		return 0, fmt.Errorf("search_weight must be a number above 0, got %v; the page keeps the default weight of 1", raw)
+	}
+	if !(w > 0) || math.IsInf(w, 0) {
+		return 0, fmt.Errorf("search_weight must be a number above 0, got %v; the page keeps the default weight of 1", raw)
+	}
+	if w == 1 {
+		return 0, nil
+	}
+	return w, nil
+}
+
 // buildBreadcrumb returns the trail shown under a page's search result: the
 // collection title, then each section down to the page's own, the way the
 // page's breadcrumbs (navigation.BuildBreadcrumbs) show it. The collection's
@@ -402,8 +459,8 @@ func writeSearchAssets(ctx *BuildDoneContext, byLang map[string][]searchDocument
 		rel := strings.TrimPrefix(path, "search_assets/")
 		var dest string
 		switch rel {
-		case "orama.esm.js":
-			dest = "assets/vendor/orama/orama.esm.js"
+		case "lantern-search.js":
+			dest = searchVendorPrefix + "lantern-search.js"
 		case "static-search.js":
 			dest = "assets/js/static-search.js"
 		default:
@@ -416,8 +473,8 @@ func writeSearchAssets(ctx *BuildDoneContext, byLang map[string][]searchDocument
 	}
 
 	// Copy only the stemmer modules matching the emitted index lanes. A
-	// language without a vendored module simply gets none; the client knows
-	// the list (pluginConfig.search.stemmers) and matches words as written.
+	// language without a module simply gets none; the client knows the list
+	// (pluginConfig.search.stemmers) and matches words as written.
 	available := make(map[string]bool)
 	for _, base := range searchStemmerLangs() {
 		available[base] = true
@@ -433,7 +490,7 @@ func writeSearchAssets(ctx *BuildDoneContext, byLang map[string][]searchDocument
 			return err
 		}
 		copied[base] = true
-		if err := ctx.WriteFile("assets/vendor/orama/stemmers/"+base+".js", data); err != nil {
+		if err := ctx.WriteFile(searchVendorPrefix+"stemmers/"+base+".js", data); err != nil {
 			return err
 		}
 	}

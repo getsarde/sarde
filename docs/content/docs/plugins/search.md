@@ -1,19 +1,19 @@
 ---
 title: Search
-description: "Build a JSON search index at build time with embedded, offline Orama search"
+description: "Build a JSON search index at build time for offline, client-side search"
 sidebar:
   order: 39
 ---
 
-Builds a JSON search index at build time and ships the Orama client-side search runtime. Every page gets the search script injected, and the search UI is available via ::kbd[Ctrl+K] (or ::kbd[Cmd+K] on macOS). Enabled by default.
+Builds a JSON search index at build time and ships the Lantern client-side search library. Every page gets the search script injected, and the search UI is available via ::kbd[Ctrl+K] (or ::kbd[Cmd+K] on macOS). Enabled by default.
 
 ## How it works
 
-During the build, the plugin extracts searchable content from every non-draft page and writes a JSON index file per language. At runtime, the embedded Orama client loads the index and handles queries entirely client-side, with no server required.
+During the build, the plugin extracts searchable content from every non-draft page and writes a JSON index file per language. At runtime, the [Lantern](https://github.com/frostybee/lantern) library loads the index and handles queries entirely client-side, with no server required.
 
 ## Search index structure
 
-Each page produces one page document plus one document per heading. The page's text is divided between them at the headings, so a result links to the section that contains the match. The search modal groups the documents of one page: it lists the page once, with its matching sections beneath it, and orders pages by the combined score of their documents. A page scores higher when it contains every query word as a whole word, in any letter case or word form, and higher again when its title contains the query. A page whose title has every query word also scores higher when its URL is the parent of another result's URL. For a query of two to five words, the modal lists only the pages that contain every word when there are any: first the pages where one document has the query as typed or the words next to each other, then those where one document has them close together, then those where one document contains them all, then those that contain them across several documents. See [Search](/guides/search/#opening-search). Pages that match only with a one-letter misspelling are added last, and only when fewer than five pages match the query as typed.
+Each page produces one page document plus one document per heading. The page's text is divided between them at the headings, so a result links to the section that contains the match. The search modal groups the documents of one page: it lists the page once, with its matching sections beneath it, and orders pages by the combined score of their documents. A page scores higher when it contains every query word as a whole word, in any letter case or word form, and higher again when its title contains the query, most of all when the title is the query. A page whose title has every query word also scores higher when its URL is the parent of another result's URL. For a query of two or more words, the modal lists only the pages that contain every word when there are any: first the pages where one document has the query as typed or the words next to each other, then those where one document has them close together, then those where one document contains them all, then those that contain them across several documents. See [Search](/guides/search/#opening-search). Pages that match only with a one-letter misspelling are added last, and only when fewer than five pages match the query as typed.
 
 ### Page document fields
 
@@ -27,6 +27,7 @@ Each page produces one page document plus one document per heading. The page's t
 | `tags` | Page tags |
 | `version` | Page version ID (if versioned) |
 | `breadcrumb` | Collection > Section > Subsection path, matching the page's own breadcrumbs (transparent sections are left out) |
+| `weight` | `search_weight` from the page's frontmatter. Left out when unset or `1` |
 
 ### Heading documents
 
@@ -38,8 +39,9 @@ Each heading on the page generates an additional document with the heading text 
 |------|-------------|
 | `search-index.en.json` | Search index for English (or the default language) |
 | `search-index.fr.json` | Search index for French (one file per language) |
-| `assets/vendor/orama/orama.esm.js` | Orama search engine (ES module) |
-| `assets/js/static-search.js` | Search initialization and UI script |
+| `assets/vendor/lantern/lantern-search.js` | Lantern search library (ES module) |
+| `assets/vendor/lantern/stemmers/<lang>.js` | Word-form rules, one file for each language of the site that has them |
+| `assets/js/static-search.js` | Search modal script |
 
 ## Configuration
 
@@ -63,18 +65,20 @@ plugins:
 
 Individual pages can opt out with `pagefind: false` in their frontmatter, and a section can opt out all of its descendants via `cascade: { pagefind: false }` in its `_index.md`. See [Search](/guides/search/#excluding-individual-pages) and the [frontmatter reference](/reference/frontmatter/).
 
+A page is listed lower or higher in the results with `search_weight` in its frontmatter, which a section can also set for its descendants via `cascade`. See [Search](/guides/search/#ranking-a-page-lower-or-higher).
+
 The global `search` config section controls whether search is enabled site-wide:
 
 ```yaml
 search:
   enabled: true
-  provider: "orama"
+  provider: "lantern"
 ```
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `search.enabled` | Boolean | `true` | Enable or disable search site-wide. `false` unregisters the plugin: no index, no runtime script, no header button, no modal. |
-| `search.provider` | String | `"orama"` | Search provider. Only `"orama"` is accepted; any other value fails validation. |
+| `search.provider` | String | `"lantern"` | Search provider. Only `"lantern"` is accepted; any other value fails validation. `"orama"`, the value before Sarde moved to Lantern, is deprecated: the site builds on Lantern with a warning. |
 
 To hide the header button only, set `header.search: false`. The index, the runtime and the modal are still built, so a custom `[data-search-trigger]` element can open search.
 
@@ -152,5 +156,5 @@ When the [`search_highlighter`](/plugins/search-highlighter/) client plugin is e
 - Taxonomy pages are excluded from the index: the tag index (`/tags/`), each tag's page (`/tags/python/`), and its numbered pages (`/tags/python/page/2/`) only list other pages.
 - Duplicate URLs (permalink collisions) are deduplicated: only the first page encountered keeps its entry.
 - Heading documents within a page are also deduplicated by their anchor URL.
-- The Orama runtime and search UI script are only copied on full builds. Incremental rebuilds skip the asset copy since the files are identical.
+- The Lantern library, the stemmer files and the search modal script are only copied on full builds. Incremental rebuilds skip the asset copy since the files are identical.
 - Pages excluded via `exclude` patterns are matched against their permalink using glob semantics.

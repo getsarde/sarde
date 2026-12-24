@@ -20,15 +20,23 @@ EMBEDDED ASSETS: SEARCH
 The search plugin embeds the following browser scripts and copies them into
 built sites (internal/plugin/search_assets).
 
-Component: @orama/orama 3.1.18 (orama.esm.js)
-Source:    https://github.com/oramasearch/orama
-License:   Apache-2.0 (same terms as the Apache-2.0 section below)
-Copyright: Copyright 2023 OramaSearch Inc.
+Component: lantern-search (lantern-search.js)
+           The search library: tokenizer, index, ranking and snippets. The
+           header of the file names the version and commit it was built from.
+Source:    https://github.com/frostybee/lantern
+License:   MIT (same terms as the MIT section below)
+Copyright: Copyright (c) 2026 FrostyBee
 
-The stemmer modules (stemmers/*.js) are built by lantern-search, a search
-library by the Sarde maintainer (https://github.com/frostybee/lantern, MIT),
-from the three sources that follow. The header of each module names the
-sources of that language.
+Component: MiniSearch 7.2.0
+           (the index inside lantern-search.js started as a copy of its
+           source, tag v7.2.0)
+Source:    https://github.com/lucaong/minisearch
+License:   MIT (same terms as the MIT section below)
+Copyright: Copyright 2022 Luca Ongaro
+
+The stemmer modules (stemmers/*.js) are built by lantern-search too, from the
+three sources that follow. The header of each module names the sources of
+that language.
 
 Component: @orama/stemmers 3.1.18 and @orama/stopwords 3.1.18
            (the stemmers in stemmers/bg.js and stemmers/sa.js, and the stop

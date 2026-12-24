@@ -101,7 +101,7 @@ images:
 
 search:
   enabled: true
-  provider: "orama"
+  provider: "lantern"
 
 icons:
   # Icon set used for bare (prefixless) names. Bundled set: lucide.

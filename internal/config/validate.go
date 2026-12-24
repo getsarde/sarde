@@ -66,7 +66,7 @@ func validateEnums(c *validate.Checker, cfg *SiteConfig) {
 	c.OneOf("deploy.redirect_format", cfg.Deploy.RedirectFormat, []string{"html", "netlify", "vercel", "all"})
 	c.OneOf("prefetch.strategy", cfg.Prefetch.Strategy, []string{"hover", "visible", "idle"})
 	c.OneOf("images.placeholder", cfg.Images.Placeholder, []string{"lqip", "blur", "dominantColor", "none"})
-	c.OneOf("search.provider", cfg.Search.Provider, []string{"orama"})
+	c.OneOf("search.provider", cfg.Search.Provider, []string{"lantern"})
 	c.OneOf("markdown.codeblocks.engine", cfg.Markdown.Codeblocks.Engine, []string{"nuri", "chroma"})
 	c.OneOf("markdown.codeblocks.style", cfg.Markdown.Codeblocks.Style, []string{"class"})
 	c.OneOf("markdown.asides.style", cfg.Markdown.Asides.Style, []string{"classic", "galaxy"})

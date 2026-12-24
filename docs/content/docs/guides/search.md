@@ -1,11 +1,11 @@
 ---
 title: Search
-description: "Understand the offline, client-side Orama search index and how to configure it"
+description: "Understand the offline, client-side search index and how to configure it"
 sidebar:
   order: 11
 ---
 
-Every Sarde site ships with full-text search that runs in the reader's browser. The build writes the index, and the [Orama](https://orama.com/) library queries it client-side, so search works on any host, including static file hosts with no server.
+Every Sarde site ships with full-text search that runs in the reader's browser. The build writes the index, and the [Lantern](https://github.com/frostybee/lantern) library queries it client-side, so search works on any host, including static file hosts with no server.
 
 ## How it works
 
@@ -25,7 +25,8 @@ Type a query to see results. Each page that matches appears once, with its best-
 
 Pages are ordered by relevance:
 
-- A page whose title contains the query as typed comes before pages that only mention it.
+- A page whose title is the query comes first. Searching `tabs` lists the page titled "Tabs" before a page titled "Tabbed Navigation". Common words such as "the" do not count: `the sidebar` and `sidebar` both match a page titled "Sidebar".
+- A page whose title contains the query as typed comes next, before pages that only mention it.
 - A page that contains every word of the query as a whole word comes before pages that match part of a longer word. Searching `cors` ranks pages about CORS above pages about `corner-shape`. Letter case and word form do not matter: `cors` counts on a page that writes "CORS", and `deploy` on a page that says "deploying".
 - A page titled with the query comes before the pages filed under it. Searching `cors` ranks a guide at `/guides/cors/` above the pages at `/guides/cors/errors/`.
 - A page with several matching sections ranks above a page with one.
@@ -40,7 +41,7 @@ A query of several words lists the pages that contain every word. Searching `sep
 
 Words such as "the" and "is" do not count as words a page must contain, and neither does the order of the words or their form: `types separated` finds the same pages.
 
-A page that has the query exactly as typed comes before the others, common words included. Searching `one is` lists the page that says "the last one is missing" first, then the other pages that say "one". A query made only of common words, such as `it is`, finds the pages that have those words together. Each word of the query is highlighted in the results. A snippet shows the place where the words are closest together. When they are too far apart for one snippet, it quotes each place, separated by `...`. A query of more than five words lists every page that contains one of them.
+A page that has the query exactly as typed comes before the others, common words included. Searching `one is` lists the page that says "the last one is missing" first, then the other pages that say "one". A query made only of common words, such as `it is`, finds the pages that have those words together. Each word of the query is highlighted in the results. A snippet shows the place where the words are closest together. When they are too far apart for one snippet, it quotes each place, separated by `...`.
 
 Search looks for misspellings only when fewer than five pages match the query as typed, and lists those pages last. It accepts one wrong, missing or extra letter, or two neighbouring letters swapped, in words of four or more letters. Searching `fronmatter` or `frontmattre` still finds the frontmatter pages.
 
@@ -66,7 +67,7 @@ Search results are scoped to where the reader is:
 
 ### Language support
 
-Search works in any language. Readers can type a query without its accents: `informacion` finds "Información", and `strasse` finds "Straße".
+Search works in any language. Readers can type a query without its accents: `informacion` finds "Información", and `strasse` finds "Straße". A query typed with its accents finds the same pages, and lists a page that spells the word with those accents a little higher.
 
 Sarde ships word-form rules (a stemmer and a list of common words to ignore) for 37 languages: Arabic, Armenian, Basque, Bulgarian, Catalan, Czech, Danish, Dutch, English, Esperanto, Estonian, Finnish, French, German, Greek, Hindi, Hungarian, Indonesian, Irish, Italian, Lithuanian, Nepali, Norwegian, Persian, Polish, Portuguese, Romanian, Russian, Sanskrit, Serbian, Sesotho, Spanish, Swedish, Tamil, Turkish, Ukrainian, and Yiddish. Persian and Yiddish have a stemmer and no list of words to ignore. In these languages a word matches its other forms: searching *manger* matches *mangeons*. Regional codes use their base language (`pt-BR` uses Portuguese), and Bokmål (`nb`) and Nynorsk (`nn`) use Norwegian. In other languages, words match as written, by their beginning, and with the misspellings described under [Opening search](#opening-search). The built output includes only the files for the languages the site uses.
 
@@ -153,6 +154,21 @@ pagefind: false
 ```
 
 Set `pagefind: false` under `cascade` in a section's `_index.md` to exclude every page in the section.
+
+### Ranking a page lower or higher
+
+A page that repeats words from many other pages, such as a changelog or an archive, can come before the page a reader is looking for. Set `search_weight` in the page's frontmatter to a number below `1` to list it lower:
+
+```yaml
+---
+title: Changelog
+search_weight: 0.5
+---
+```
+
+→ The changelog still appears for every query it matches, after pages that match as well as it does.
+
+The page's score and the scores of its sections are multiplied by the weight. The default is `1`, and a number above `1` lists the page higher. Set `search_weight` under `cascade` in a section's `_index.md` to apply it to every page in the section. A value that is not a number above `0` is ignored with a build warning.
 
 ## Search highlighting
 

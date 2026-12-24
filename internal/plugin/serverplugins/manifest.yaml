@@ -33,7 +33,7 @@ plugins:
     default_enabled: true
   search:
     label: "Search Index"
-    description: "Build offline search index (Orama)"
+    description: "Build offline search index (Lantern)"
     group: content
     default_enabled: true
   redirects:
