@@ -12,9 +12,16 @@
 //   SEARCH_ENGINE=minisearch node --test internal/plugin/testdata/search/runtime.test.mjs
 //
 // which needs the files of testdata/search/trial/.
+//
+// To run them with stemmer modules from another folder, such as a build of
+// Lantern's (packages/lantern-search/dist/stemmers), before they are vendored:
+//
+//   SEARCH_STEMMERS=<folder> node --test internal/plugin/testdata/search/runtime.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 
 const assets = new URL("../../search_assets/", import.meta.url);
 const source = readFileSync(new URL("static-search.js", assets), "utf8");
@@ -22,7 +29,7 @@ const from = source.indexOf("// --- ranking:");
 const to = source.indexOf("// --- end ranking ---");
 assert.ok(from > 0 && to > from, "ranking block not found in static-search.js");
 const runtime = new Function(
-  `${source.slice(from, to)}\nreturn { FIELD_BOOST, SEARCH_FIELDS, bestWindow, createOramaEngine, createTokenizer, consistentStem, foldAccents, matchSpans, searchPages, snippetWindows, stemmerModule, swapVariants };`,
+  `${source.slice(from, to)}\nreturn { FIELD_BOOST, SEARCH_FIELDS, bestWindow, createOramaEngine, createTokenizer, foldAccents, matchSpans, searchPages, snippetWindows, stemmerModule, swapVariants };`,
 )();
 
 // engineFor indexes docs with the engine under test and resolves to it.
@@ -39,13 +46,18 @@ if (engineName === "orama") {
   throw new Error(`unknown SEARCH_ENGINE "${engineName}"`);
 }
 
+// stemmers is the folder the stemmer modules are loaded from.
+const stemmers = process.env.SEARCH_STEMMERS
+  ? pathToFileURL(resolve(process.env.SEARCH_STEMMERS) + "/")
+  : new URL("stemmers/", assets);
+
 // tokenizerFor makes the tokenizer of a language, as a built site does.
 async function tokenizerFor(lang) {
   const base = lang.split("-")[0];
   let language = {};
   try {
-    const mod = await import(new URL(`stemmers/${base}.js`, assets));
-    language = { stemmer: base === "en" ? runtime.consistentStem(mod.stemmer) : mod.stemmer, stopwords: mod.stopwords };
+    const mod = await import(new URL(`${base}.js`, stemmers));
+    language = { stemmer: mod.stemmer, stopwords: mod.stopwords };
   } catch {
     // A language without a stemmer.
   }
@@ -208,12 +220,48 @@ test("German: sharp s, umlauts and words inside compound titles", async () => {
   });
 });
 
-test("Czech: a language without a stemmer still folds accents", async () => {
-  const search = await site("cs", [
-    ["Příručka", "Návod k použití."],
-    ["Česká republika", "Jiná stránka."],
+test("Slovak: a language without a stemmer still folds accents", async () => {
+  const search = await site("sk", [
+    ["Príručka", "Návod na použitie."],
+    ["Slovenská republika", "Iná stránka."],
   ]);
-  await finds(search, { prirucka: "Příručka", příručka: "Příručka", ceska: "Česká republika" });
+  await finds(search, { prirucka: "Príručka", príručka: "Príručka", slovenska: "Slovenská republika" });
+});
+
+test("Czech: word forms match and accents are optional", async () => {
+  const search = await site("cs", [
+    ["Instalace", "Stažení balíčku."],
+    ["Šablony", "Vzhled každé stránky."],
+    ["Česká republika", "Jiný text."],
+  ]);
+  await finds(search, {
+    instalaci: "Instalace",
+    šablonu: "Šablony",
+    sablona: "Šablony",
+    stránku: "Šablony",
+    ceska: "Česká republika",
+  });
+});
+
+test("Ukrainian: word forms match", async () => {
+  const search = await site("uk", [
+    ["Встановлення", "Завантажте пакет."],
+    ["Шаблони", "Вигляд кожної сторінки."],
+  ]);
+  await finds(search, {
+    встановленням: "Встановлення",
+    шаблону: "Шаблони",
+    сторінку: "Шаблони",
+  });
+});
+
+test("Bulgarian: a word its stemmer cannot handle does not stop the search", async () => {
+  // The Bulgarian stemmer threw on "зелен" and similar words, which failed the whole index.
+  const search = await site("bg", [
+    ["Зелен чай", "Напитка от листа."],
+    ["Документи", "Списък с файлове."],
+  ]);
+  await finds(search, { зелен: "Зелен чай", документи: "Документи" });
 });
 
 test("a stemmer module is requested only for a language that has one", () => {

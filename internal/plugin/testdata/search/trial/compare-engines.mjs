@@ -27,14 +27,14 @@ const assets = new URL("../../../search_assets/", import.meta.url);
 const source = readFileSync(new URL("static-search.js", assets), "utf8");
 const from = source.indexOf("// --- ranking:"), to = source.indexOf("// --- end ranking ---");
 const runtime = new Function(
-  `${source.slice(from, to)}\nreturn { FIELD_BOOST, SEARCH_FIELDS, createOramaEngine, createTokenizer, consistentStem, searchPages };`,
+  `${source.slice(from, to)}\nreturn { FIELD_BOOST, SEARCH_FIELDS, createOramaEngine, createTokenizer, searchPages };`,
 )();
 const orama = await import(new URL("orama.esm.js", assets));
 const { default: MiniSearch } = await import(new URL("minisearch.js", import.meta.url));
 let language = {};
 try {
   const mod = await import(new URL(`stemmers/${lang}.js`, assets));
-  language = { stemmer: lang === "en" ? runtime.consistentStem(mod.stemmer) : mod.stemmer, stopwords: mod.stopwords };
+  language = { stemmer: mod.stemmer, stopwords: mod.stopwords };
 } catch {
   // A language without a stemmer.
 }

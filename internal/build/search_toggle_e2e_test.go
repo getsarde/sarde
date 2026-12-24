@@ -148,7 +148,7 @@ func TestBuild_SearchHighlighter_PluginConfigSignal(t *testing.T) {
 	}
 
 	runtime := readFixture(t, distDir, "assets/js/static-search.js")
-	for _, want := range []string{"function withQuery(", "function highlighterOn(", `pluginConfig.search_highlighter`, "function groupHits(", "function rankGroups(", "function searchPages(", "function consistentStem(", "function createTokenizer("} {
+	for _, want := range []string{"function withQuery(", "function highlighterOn(", `pluginConfig.search_highlighter`, "function groupHits(", "function rankGroups(", "function searchPages(", "function createTokenizer("} {
 		if !strings.Contains(runtime, want) {
 			t.Errorf("static-search.js should contain %q", want)
 		}

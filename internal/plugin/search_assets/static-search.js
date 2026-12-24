@@ -212,8 +212,7 @@
         : null
     ]).then(function (arr) {
       const orama = arr[0], docs = arr[1], langMod = arr[2];
-      let stemmer = langMod && langMod.stemmer;
-      if (stemmer && langBase === "en") stemmer = consistentStem(stemmer);
+      const stemmer = langMod && langMod.stemmer;
       const tokenizer = createTokenizer(searchLang || "en", { stemmer: stemmer, stopwords: langMod && langMod.stopwords });
       activeTokenizer = tokenizer;
 
@@ -453,19 +452,6 @@
     if (base === "nb" || base === "nn") base = "no";
     if (Array.isArray(available) && available.indexOf(base) === -1) return "";
     return base;
-  }
-
-  // consistentStem wraps the English stemmer so that a word and its "-ment"
-  // form share a stem. The stemmer turns a final "y" into "i" ("deploy" and
-  // "deploying" become "deploi") but not before "-ment" ("deployment" becomes
-  // "deploy"), so a search for "deploy" missed every "deployment". Turning
-  // the final "i" of a longer stem back into "y" makes the two agree. The
-  // index and the queries must both use the wrapped stemmer.
-  function consistentStem(stem) {
-    return function (word) {
-      const s = stem(word);
-      return s.length >= 5 && s.charAt(s.length - 1) === "i" ? s.slice(0, -1) + "y" : s;
-    };
   }
 
   // createOramaEngine indexes docs with Orama and resolves to the search
