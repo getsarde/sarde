@@ -1,5 +1,5 @@
 /**
- * lantern-search 0.1.1, built from commit bfa0f9b. Built file; do not edit.
+ * lantern-search 0.2.0, built from commit 650181f. Built file; do not edit.
  * MIT licence. Copyright (c) 2026 FrostyBee.
  * The index started as a copy of MiniSearch 7.2.0 (tag v7.2.0, commit 3d239d1): MIT licence,
  * Copyright 2022 Luca Ongaro.
