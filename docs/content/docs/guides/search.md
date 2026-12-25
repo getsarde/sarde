@@ -200,6 +200,31 @@ The colors have separate values in dark mode. To change one there, set it under 
 
 The search button in the header is not part of the modal. Style it with the `.sarde-search-trigger` class.
 
+## Comparison with Pagefind
+
+[Pagefind](https://pagefind.app/) is another search library for static sites. In a test on the same 1,730 pages of MDN Web Docs, the Lantern build that Sarde ships put the expected page first more often and found more misspelled titles. Pagefind downloaded far less and showed its first results sooner.
+
+| Measure | Lantern | Pagefind 1.6.0 |
+|---------|---------|----------------|
+| Expected page listed first | 43 of 65 queries | 31 of 65 queries |
+| Expected page in the first five | 56 of 65 queries | 51 of 65 queries |
+| Title with a typo in one word, page in the first five | 88% to 92% | 22% to 24% |
+| Title typed correctly, page in the first five | 100% | 98% |
+| Downloaded for the first search | 1.9 MB | 159 KB |
+| Time to the first results | 2.5 s | 0.5 s |
+| Downloaded for the second search | Nothing | 54 KB |
+
+The difference in download size comes from the design. Lantern loads the index of the whole site once and then searches without the network. Pagefind splits its index into small files and loads the ones a query needs. The gap grows with the number of pages, so on a large site read by phone or on a slow connection, [reduce the index size](#index-size-and-excluded-urls).
+
+The test ran in December 2026, under these conditions:
+
+- **Settings:** both libraries ran in Chromium with their default settings, on the main content of each page.
+- **Queries:** the expected pages were chosen by Lantern's developers before the test. None of the 65 queries was used to tune Lantern's ranking. With a set this small, a difference of a few queries can be chance.
+- **Typos:** two sets of 300 page titles, each title with one typo made by a script. Pagefind's documentation describes no typo correction.
+- **Download and time:** the median of five first visits on a simulated connection of 10 Mbit/s, with 40 ms of delay for each request. The files of the search window are not counted for either library.
+
+The test covers one English site of technical reference pages. Results on other sites and in other languages can differ.
+
 ## Search highlighting
 
 The `search_highlighter` plugin highlights the search terms on the target page after a reader clicks a result. It is off by default and must be added to `plugins.enabled`. When it is enabled, result links carry the query as a `?q=` parameter, placed before any `#heading` anchor. When it is not, result links stay clean.
