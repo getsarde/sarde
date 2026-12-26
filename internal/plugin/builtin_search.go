@@ -40,7 +40,7 @@ var searchStringKeys = []string{
 	"recent", "clear", "type_to_search", "min_length", "filter_all",
 	"try_all_sections", "results_count_one", "results_count_other",
 	"full_search", "switch_full_search", "simple_search", "switch_simple_search",
-	"fuzzy_match", "preview", "open_page", "matches_in_page_one",
+	"fuzzy_match", "corrected_to", "preview", "open_page", "matches_in_page_one",
 	"matches_in_page_other", "matching_sections", "no_preview",
 	"more_sections_one", "more_sections_other", "loading",
 }

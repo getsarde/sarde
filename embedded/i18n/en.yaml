@@ -88,6 +88,7 @@ search:
   try_all_sections: "Try searching in all sections"
   results_count_one: "{count} result for '{term}'"
   results_count_other: "{count} results for '{term}'"
+  corrected_to: "Showing results for '{term}'"
   simple_search: "Simple Search"
   switch_simple_search: "Switch to Simple Search"
   fuzzy_match: "Fuzzy match"

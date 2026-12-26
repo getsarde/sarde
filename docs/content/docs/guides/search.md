@@ -33,8 +33,8 @@ Pages are ordered by relevance:
 
 A query of several words lists the pages that contain every word. Searching `separate type` lists the pages that have both words, not every page that says "type":
 
-- Pages that have the words next to each other, as in "a separate type", come first.
-- Pages that have the words close together, within a sentence or two, come next.
+- Pages that have the words next to each other, as in "a separate type", come first. Up to two other words can stand between them.
+- Pages that have the words within a stretch of 20 words come next.
 - Then come the pages where one section contains every word, and last the pages that contain the words across their title and sections.
 - Under a page where a section contains every word, only those sections are listed.
 - When no page contains every word, the pages that contain some of them are listed, those with the most words first.
@@ -43,7 +43,11 @@ Words such as "the" and "is" do not count as words a page must contain, and neit
 
 A page that has the query exactly as typed comes before the others, common words included. Searching `one is` lists the page that says "the last one is missing" first, then the other pages that say "one". A query made only of common words, such as `it is`, finds the pages that have those words together. Each word of the query is highlighted in the results. A snippet shows the place where the words are closest together. When they are too far apart for one snippet, it quotes each place, separated by `...`.
 
-Search looks for misspellings only when fewer than five pages match the query as typed, and lists those pages last. It accepts one wrong, missing or extra letter, or two neighbouring letters swapped, in words of four or more letters. Searching `fronmatter` or `frontmattre` still finds the frontmatter pages.
+Quotation marks around words limit a search to the pages that have exactly those words in that order. Searching `"strict mode"` finds "Strict mode" and not "strict modes" or "the mode is strict". Letter case and accents do not count, common words do, and nothing is listed when no page has the phrase.
+
+A misspelled word that is nowhere on the site is read as the common word that was most likely meant. Searching `positon` lists the pages about "position", with the note "Showing results for 'position'". Search corrects a letter that is wrong, missing or extra, two neighbouring letters swapped, and two words typed as one, in words of four or more letters.
+
+A misspelled word that a page does contain is searched as typed. When fewer than five pages have it, the pages with a far more common word one letter away are listed after them.
 
 A name with punctuation inside it, such as `max_content_length`, `box-shadow` or `sarde.yaml`, is found whole or by one of its words. Searching the whole name lists only the pages that contain it.
 
@@ -208,7 +212,7 @@ The search button in the header is not part of the modal. Style it with the `.sa
 |---------|---------|----------------|
 | Expected page listed first | 43 of 65 queries | 31 of 65 queries |
 | Expected page in the first five | 56 of 65 queries | 51 of 65 queries |
-| Title with a typo in one word, page in the first five | 88% to 92% | 22% to 24% |
+| Title with a typo in one word, page in the first five | 99% | 22% to 24% |
 | Title typed correctly, page in the first five | 100% | 98% |
 | Downloaded for the first search | 1.9 MB | 159 KB |
 | Time to the first results | 2.5 s | 0.5 s |

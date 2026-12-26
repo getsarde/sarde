@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const assets = new URL("../../search_assets/", import.meta.url);
@@ -109,8 +110,36 @@ test("a query gives one group per page, with the sections that match", async () 
   const typo = await search.query("sidebra", { filters: {} });
   assert.deepEqual(titles(typo), ["Sidebar"]);
   assert.equal(typo.pages[0].fuzzy, true);
+  assert.equal(typo.corrected, "sidebar");
 
   assert.deepEqual((await search.query("zebra")).pages, []);
+});
+
+test("a phrase between quotation marks is found as it is written", async () => {
+  const search = await searchFor("en", [
+    { title: "Phrase", content: "Turn on strict mode." },
+    { title: "Apart", content: "The mode is strict." },
+  ]);
+  assert.deepEqual(titles(await search.query('"strict mode"')), ["Phrase"]);
+  assert.deepEqual((await search.query('"strict modes"')).pages, []);
+});
+
+// The modal puts the query in the links of the results, quotation marks included.
+test("the search highlighter reads the quoted phrases of a query", () => {
+  const file = new URL("../../clientplugins/assets/search_highlighter/search_highlighter.js", import.meta.url);
+  const page = vm.createContext({ window: { location: { search: "" } }, URLSearchParams });
+  vm.runInContext(readFileSync(file, "utf8"), page);
+  const marked = (query, text) => {
+    const patterns = page.queryPatterns(query);
+    return patterns.length ? text.match(new RegExp(patterns.join("|"), "giu")) ?? [] : [];
+  };
+  assert.deepEqual(marked('"strict mode"', "Strict mode, a mode, strict-mode, strict modes"), ["Strict mode", "strict-mode"]);
+  assert.deepEqual(marked('"strict mode" use', "Use strict mode"), ["Use", "strict mode"]);
+  assert.deepEqual(marked("\u201estrict mode\u201c", "strict mode"), ["strict mode"]);
+  assert.deepEqual(marked('"strict mo', "strict mo"), ["strict mo"]);
+  assert.deepEqual(marked("strict mode", "a strict modes"), ["strict", "mode"]);
+  assert.deepEqual(marked("a (b", "a (b"), ["(b"]);
+  assert.deepEqual(marked('"" x', "x"), []);
 });
 
 test("the version and section filters limit a search, and an empty one does not", async () => {

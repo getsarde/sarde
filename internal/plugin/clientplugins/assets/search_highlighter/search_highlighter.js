@@ -67,15 +67,37 @@ function cleanup() {
 
 // ── Highlighting ─────────────────────────────────────────────
 
+// queryPatterns gives what to look for in the page, one regular expression
+// source per term of the query. A phrase between quotation marks is one term:
+// its words in that order, as whole words, with only spaces or punctuation
+// between them. The search modal reads the same marks. Terms of a single
+// character are left out, and the longest come first, so that a phrase is not
+// cut into its words.
+function queryPatterns(query) {
+    var escape = function (t) { return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+    var phrases = [];
+    var rest = query.replace(/(^|[\s(\[])["\u201c\u201d\u201e\u00ab]([^"\u201c\u201d\u00bb]*)(["\u201c\u201d\u00bb]|$)/g, function (all, before, phrase) {
+        phrases.push(phrase);
+        return before + ' ';
+    });
+    var long = function (t) { return t.length > 1; };
+    var patterns = phrases.map(function (phrase) {
+        return phrase.split(/\s+/).filter(Boolean);
+    }).filter(function (words) {
+        return long(words.join(' '));
+    }).map(function (words) {
+        return '(?<![\\p{L}\\p{N}])' + words.map(escape).join('[^\\p{L}\\p{N}]+') + '(?![\\p{L}\\p{N}])';
+    });
+    return patterns.concat(
+        rest.split(/\s+/).filter(long).sort(function (a, b) { return b.length - a.length; }).map(escape)
+    );
+}
+
 /** Tags to skip when highlighting (content inside these is left alone) */
 const SKIP_TAGS = ['SCRIPT', 'STYLE', 'CODE', 'PRE', 'KBD', 'MARK', 'TEXTAREA', 'INPUT', 'SVG'];
 
-function highlightTerms(container, terms) {
-    // Build regex from escaped terms
-    var escaped = terms.map(function (t) {
-        return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    });
-    var pattern = new RegExp('(' + escaped.join('|') + ')', 'gi');
+function highlightTerms(container, patterns) {
+    var pattern = new RegExp('(' + patterns.join('|') + ')', 'giu');
 
     // Collect matching text nodes via TreeWalker
     var walker = document.createTreeWalker(
@@ -261,11 +283,10 @@ function init() {
     var container = document.querySelector('article.sarde-markdown-content');
     if (!container) return;
 
-    // Split query into terms, filter out single-char terms
-    var terms = query.split(/\s+/).filter(function (t) { return t.length > 1; });
-    if (terms.length === 0) return;
+    var patterns = queryPatterns(query);
+    if (patterns.length === 0) return;
 
-    highlightTerms( (container), terms);
+    highlightTerms( (container), patterns);
 
     if (marks.length === 0) {
         cleanUrl();

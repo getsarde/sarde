@@ -22,7 +22,7 @@ plugins:
 
 ## How it works
 
-When this plugin is enabled, the search modal appends the query as a `?q=` parameter to every result link, placed before any `#heading` anchor. The plugin reads that parameter, splits it into terms, and highlights every occurrence in the page's content area. Single-character terms are ignored. When the plugin is disabled, result links carry no query parameter.
+When this plugin is enabled, the search modal appends the query as a `?q=` parameter to every result link, placed before any `#heading` anchor. The plugin reads that parameter, splits it into terms, and highlights every occurrence in the page's content area. Single-character terms are ignored. A phrase between quotation marks is one term: `"strict mode"` highlights those words together, not each "strict" and each "mode". For a misspelled query, the parameter carries the corrected words. When the plugin is disabled, result links carry no query parameter.
 
 The plugin requires the `search` plugin: without the search modal, no link ever carries `?q=`.
 
@@ -69,6 +69,7 @@ This plugin activates on every page (`always`).
 ## Edge cases
 
 - Terms shorter than two characters are filtered out before highlighting.
+- A quoted phrase that is split by formatting, such as a bold word inside it, is not highlighted.
 - If no matches are found on the page, the `?q=` parameter is removed silently and no badge appears.
 - The badge is hidden in print output and highlights are stripped.
 - Animations respect `prefers-reduced-motion` by disabling transitions.

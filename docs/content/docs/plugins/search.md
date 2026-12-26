@@ -115,6 +115,7 @@ The modal's labels resolve through the `search.*` i18n keys, except its name and
 | `search.simple_search` | Simple Search | Mode toggle label in full mode |
 | `search.switch_simple_search` | Switch to Simple Search | Mode toggle tooltip in full mode |
 | `search.fuzzy_match` | Fuzzy match | Tooltip on the `~` badge |
+| `search.corrected_to` | Showing results for '{term}' | Under the results header, when a misspelled query was corrected |
 | `search.preview` | Preview | Preview pane header |
 | `search.open_page` | Open page | Preview pane link label |
 | `search.matches_in_page_one` | {count} match in this page | Preview match count, singular |

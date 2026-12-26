@@ -17,6 +17,7 @@ Notable changes to Sarde, grouped by release. Bug fixes, new features, and break
 - **Search finds names by their parts:** a name such as `max_content_length`, `box-shadow` or `astro.config.mjs` was one word, found only from its beginning. Searching `content` or `shadow` now finds it too. Searching the whole name still lists only the pages that contain it.
 - **Word forms in seven more languages:** search matches the forms of a word in Basque, Czech, Esperanto, Estonian, Persian, Sesotho and Yiddish, which brings the languages with word-form rules to 37. See [Search](/guides/search/#language-support).
 - **A weight for a page in search results:** set `search_weight` in a page's frontmatter to a number below `1` to list the page lower in search results, or above `1` to list it higher. It suits a changelog or an archive, which repeat the words of many other pages. A section sets it for all of its pages under `cascade`. See [Search](/guides/search/#ranking-a-page-lower-or-higher).
+- **Exact phrases in search:** quotation marks around words find only the pages that have those words in that order. `"strict mode"` finds "Strict mode" and not "strict modes" or "the mode is strict". The `search_highlighter` plugin highlights the phrase as one match on the page it opens. See [Search](/guides/search/).
 
 ### Changed
 
@@ -34,6 +35,9 @@ Notable changes to Sarde, grouped by release. Bug fixes, new features, and break
 - **Long searches list the pages that contain every word:** a query of more than five words listed every page that contained any one of them. It is now ranked like a shorter query: the pages that contain every word are listed when there are any, those with the words closest together first.
 - **The whole-word boost needs every word of the query:** search ranks a page higher when it has every word of the query as a whole word. For `box shadow`, a page that said "box" and "boxed" and never "shadow" got that boost, because the words on the page were counted and not the words of the query. Only a page that has each word gets it now.
 - **A query typed with accents prefers the same spelling:** `café` still finds pages that say "cafe", and lists the pages that say "café" a little higher. A query typed without accents ranks both spellings the same.
+- **Search corrects misspelled words:** a word that is nowhere on the site is read as the common word that was most likely meant, and the search modal says "Showing results for 'position'". Misspellings were only tried when fewer than five pages matched, and many found nothing. Two words typed as one, such as `boxshadow`, are corrected too. A translation of the modal needs one more string, `search.corrected_to`.
+- **Search finds a word inside a longer word of the text:** `leiste` found "Seitenleiste" in titles only. When few pages match, it now finds it in the text of a page too.
+- **Search compares the words of a query in every page:** pages that have the query as typed, or its words close together, come first. This was only checked in the first 5,000 documents for a phrase and 400 for close words, and an accent left out of a phrase counted against it.
 
 ### Deprecated
 
