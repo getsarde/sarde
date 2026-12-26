@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Keywords for search:** list words under `keywords` in a page's frontmatter, and search finds the page by them though its text does not have them. `keywords: [hosting]` makes `hosting` find a page titled "Deploy the site". The words are not shown on the page. See [Search](/guides/search/#finding-a-page-by-words-it-does-not-contain).
+- **Synonyms for search:** `plugins.config.search.synonyms` lists terms that mean the same on the site. With `[k8s, kubernetes]`, a search for `k8s` also lists the pages about "Kubernetes". An entry such as `{ word: db, also: [postgres] }` works one way, and a site in several languages gives each language its own list. See [Search](/guides/search/#finding-a-page-by-words-it-does-not-contain).
+
 ## [1.10.0] - 2026-12-25
 
 ### Added

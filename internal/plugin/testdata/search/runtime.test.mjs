@@ -24,7 +24,7 @@ const stemmerCodes = stemmerFiles.map((name) => name.slice(0, -3));
 // searchFor makes the search of a site as the modal does: pages are
 // given as { title, content, headings, ...fields }, where a heading is
 // [title, text], and get the URLs /p0/, /p1/ and so on.
-async function searchFor(lang, pages) {
+async function searchFor(lang, pages, options = {}) {
   const documents = [];
   pages.forEach(({ headings = [], ...page }, i) => {
     const url = `/p${i}/`;
@@ -36,7 +36,7 @@ async function searchFor(lang, pages) {
   });
   const base = lantern.stemmerModule(lang, stemmerCodes);
   const mod = base ? await import(new URL(`stemmers/${base}.js`, assets)) : null;
-  return lantern.createSearch({ language: lang, stemmer: mod?.stemmer, stopwords: mod?.stopwords, documents });
+  return lantern.createSearch({ language: lang, stemmer: mod?.stemmer, stopwords: mod?.stopwords, documents, ...options });
 }
 
 const titles = (found) => found.pages.map((p) => p.page.title);
@@ -63,10 +63,32 @@ test("the loader exports what static-search.js calls, and sets only attributes t
   assert.equal(typeof loader.bindSearch, "function");
   assert.match(glue, /assets\/vendor\/lantern\//, "it imports from the folder the build writes");
   const ui = readFileSync(new URL("lantern-ui.js", assets), "utf8");
-  for (const name of ["src", "stemmer", "filters", "strings", "storage-key", "query-param"]) {
+  for (const name of ["src", "stemmer", "filters", "strings", "options", "storage-key", "query-param"]) {
     assert.ok(glue.includes(name), `static-search.js sets ${name}`);
     assert.ok(ui.includes(name), `lantern-ui.js reads ${name}`);
   }
+});
+
+test("a page is found by its keywords, and by the synonyms the plugin sends", async () => {
+  const pages = [
+    { title: "Deploy", content: "Publish the site to a host.", keywords: ["hosting", "go live"] },
+    { title: "Kubernetes", content: "Run the containers of a cluster." },
+    { title: "Patterns", content: "Regular expressions match text." },
+  ];
+  const titles = async (search, query) => (await search.query(query)).pages.map((page) => page.page.title);
+  const plain = await searchFor("en", pages);
+  assert.deepEqual(await titles(plain, "hosting"), ["Deploy"]);
+  assert.deepEqual(await titles(plain, "go live"), ["Deploy"]);
+  assert.deepEqual(await titles(plain, "k8s"), []);
+
+  // The table as readSearchSynonyms writes it: groups, and one-way entries.
+  const synonyms = [["k8s", "kubernetes"], { word: "regex", also: ["regular expression"] }];
+  const search = await searchFor("en", pages, { synonyms });
+  assert.deepEqual(await titles(search, "k8s"), ["Kubernetes"]);
+  assert.deepEqual(await titles(search, "regex"), ["Patterns"]);
+  assert.deepEqual(await titles(search, "regular expression"), ["Patterns"]);
+  // static-search.js gives the table to the modal in its options.
+  assert.match(glue, /options: config\.synonyms && JSON\.stringify\(\{ synonyms: config\.synonyms \}\)/);
 });
 
 test("static-search.js is valid JavaScript", () => {

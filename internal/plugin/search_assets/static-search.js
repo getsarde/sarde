@@ -16,7 +16,8 @@
   // This script is deferred, so every inline plugin config script has run.
   const pluginConfig = site.pluginConfig || {};
   // From the search plugin, for the language of the page: the strings, by the
-  // names the modal knows them by, and the name of the stemmer module.
+  // names the modal knows them by, the name of the stemmer module, and the
+  // synonyms of the site.
   const config = pluginConfig.search || {};
   const base = (site.basePath || "/").replace(/\/$/, "");
   const vendor = base + "/assets/vendor/lantern/";
@@ -32,6 +33,8 @@
     stemmer: config.stemmer && vendor + "stemmers/" + config.stemmer + ".js",
     filters: version && JSON.stringify({ version: version }),
     strings: config.strings && JSON.stringify(config.strings),
+    // The search options of the modal. The synonyms are the only one set.
+    options: config.synonyms && JSON.stringify({ synonyms: config.synonyms }),
     "storage-key": "sarde-recent-searches:" + (site.siteId || "default"),
     // With the search_highlighter plugin on the page, result links carry the
     // query, for the page they open to highlight.

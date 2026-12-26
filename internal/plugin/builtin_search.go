@@ -75,6 +75,7 @@ func searchModalKey(key string) string {
 
 func newSearchPlugin(cfg map[string]any) *Plugin {
 	cache := &searchDocCache{}
+	synonyms := readSearchSynonyms(cfg["synonyms"])
 
 	// The strings script is identical for every page of a language, so it is
 	// serialized once per language. BeforeRender runs from parallel render
@@ -113,6 +114,11 @@ func newSearchPlugin(cfg map[string]any) *Plugin {
 		if stemmer := searchStemmerModule(lang); stemmer != "" {
 			search["stemmer"] = stemmer
 		}
+		// "synonyms" has the table of the page's language, for the search
+		// library, which applies it to what a reader types.
+		if table := synonyms.forLang(lang); len(table) > 0 {
+			search["synonyms"] = table
+		}
 		jsonBytes, _ := json.Marshal(search)
 		// Merge form: other plugins (clientplugins, telescope) share
 		// window.__SARDE__.pluginConfig and must not be clobbered.
@@ -140,6 +146,13 @@ func newSearchPlugin(cfg map[string]any) *Plugin {
 				return nil
 			},
 			BuildDone: func(ctx *BuildDoneContext) error {
+				for _, problem := range synonyms.problems {
+					ctx.AddWarning(engine.ValidationWarning{
+						File:    "sarde.yaml",
+						Field:   "plugins.config.search.synonyms",
+						Message: problem,
+					})
+				}
 				return searchBuildDone(ctx, cfg, cache)
 			},
 		},
@@ -179,6 +192,10 @@ type searchDocument struct {
 	Breadcrumb  string   `json:"breadcrumb,omitempty"`
 	Kind        string   `json:"kind,omitempty"`
 	Anchor      string   `json:"anchor,omitempty"`
+	// Keywords is set on a page document only, from keywords in the page's
+	// frontmatter: words the page is found by that its text does not have.
+	// The search library searches them and never shows them.
+	Keywords []string `json:"keywords,omitempty"`
 	// Weight is set on a page document only, from search_weight in the
 	// page's frontmatter. The search library multiplies the score of the page
 	// and of its sections by it, and reads an absent weight as 1.
@@ -268,6 +285,8 @@ func searchBuildDone(ctx *BuildDoneContext, cfg map[string]any, cache *searchDoc
 			})
 		}
 		pageDoc.Weight = weight
+		// Nor are the keywords: they are frontmatter, like the weight.
+		pageDoc.Keywords = searchKeywords(page)
 		docs = append(docs, pageDoc)
 		for _, d := range pageDocs[1:] {
 			if seen[d.ID] {
@@ -394,6 +413,31 @@ func buildSearchDocs(page *engine.Page, url string, maxLen int, opts SearchTextO
 		})
 	}
 	return docs, cut
+}
+
+// searchKeywords reads a page's keywords (frontmatter): the words the search
+// finds the page by that its text does not have. Empty ones are left out.
+func searchKeywords(page *engine.Page) []string {
+	var raw []string
+	switch v := page.Params["keywords"].(type) {
+	case []string:
+		raw = v
+	case []any:
+		for _, item := range v {
+			if s, ok := item.(string); ok {
+				raw = append(raw, s)
+			}
+		}
+	case string:
+		raw = []string{v}
+	}
+	var keywords []string
+	for _, k := range raw {
+		if k = strings.TrimSpace(k); k != "" {
+			keywords = append(keywords, k)
+		}
+	}
+	return keywords
 }
 
 // searchWeight reads a page's search_weight (frontmatter, or a section's

@@ -1272,3 +1272,189 @@ func TestStripHTML(t *testing.T) {
 		}
 	}
 }
+
+// Keywords come from frontmatter and go on the page document only. They are
+// not part of the cached documents, so a change shows on an incremental
+// rebuild of a page whose text has not changed.
+func TestSearch_Keywords(t *testing.T) {
+	outDir := t.TempDir()
+	page := func(title string, keywords any) *engine.Page {
+		p := &engine.Page{
+			PageIdentity: engine.PageIdentity{Title: title, RelPermalink: "/" + title + "/", Permalink: "/" + title + "/", FilePath: title + ".md"},
+			PageContent: engine.PageContent{
+				Content:       template.HTML(`<p>intro</p><h2 id="first">First</h2><p>text</p>`),
+				Headings:      []engine.Heading{{ID: "first", Text: "First", Level: 2}},
+				ContentDigest: "same",
+			},
+		}
+		if keywords != nil {
+			p.Params = map[string]any{"keywords": keywords}
+		}
+		return p
+	}
+	build := func(incremental bool, cache *searchDocCache, pages ...*engine.Page) map[string]searchDocument {
+		t.Helper()
+		ctx := &BuildDoneContext{
+			Config:      config.Defaults(),
+			OutputDir:   outDir,
+			Site:        &engine.SiteContext{BaseURL: "https://example.com"},
+			Pages:       pages,
+			Incremental: incremental,
+		}
+		if err := searchBuildDone(ctx, nil, cache); err != nil {
+			t.Fatalf("searchBuildDone failed: %v", err)
+		}
+		data, err := readTestFile(outDir, "search-index.en.json")
+		if err != nil {
+			t.Fatalf("reading search-index.en.json: %v", err)
+		}
+		var docs []searchDocument
+		if err := json.Unmarshal(data, &docs); err != nil {
+			t.Fatalf("unmarshaling search index: %v", err)
+		}
+		byURL := make(map[string]searchDocument, len(docs))
+		for _, d := range docs {
+			byURL[d.URL] = d
+		}
+		// A document without keywords has no such key.
+		if strings.Contains(string(data), `"keywords":null`) || strings.Contains(string(data), `"keywords":[]`) {
+			t.Errorf("index has an empty keywords key: %s", data)
+		}
+		return byURL
+	}
+
+	cache := &searchDocCache{}
+	docs := build(false, cache,
+		page("plain", nil),
+		page("typed", []string{"hosting", "go live"}),        // from the frontmatter struct
+		page("params", []any{"i18n", " ", 7, "translation"}), // from params: or a cascade
+		page("one", "deploy"),
+	)
+	for url, want := range map[string][]string{
+		"/plain/":  nil,
+		"/typed/":  {"hosting", "go live"},
+		"/params/": {"i18n", "translation"},
+		"/one/":    {"deploy"},
+	} {
+		if got := docs[url].Keywords; strings.Join(got, "|") != strings.Join(want, "|") {
+			t.Errorf("%s: keywords = %q, want %q", url, got, want)
+		}
+		if got := docs[url+"#first"].Keywords; got != nil {
+			t.Errorf("%s#first: a heading has keywords %q", url, got)
+		}
+	}
+
+	docs = build(true, cache, page("typed", []string{"servers"}))
+	if got := strings.Join(docs["/typed/"].Keywords, "|"); got != "servers" {
+		t.Errorf("after an incremental rebuild, keywords = %q, want servers", got)
+	}
+}
+
+// The synonyms of the page's language go to the modal with the strings.
+func TestSearch_BeforeRenderSendsTheSynonyms(t *testing.T) {
+	sent := func(t *testing.T, p *Plugin, lang string) (string, bool) {
+		t.Helper()
+		rd := &engine.RouteData{}
+		err := p.Hooks.BeforeRender(&BeforeRenderContext{
+			Page:      &engine.Page{PageIdentity: engine.PageIdentity{Title: "X"}, PageI18n: engine.PageI18n{Lang: lang}},
+			RouteData: rd,
+		})
+		if err != nil {
+			t.Fatalf("BeforeRender(%q): %v", lang, err)
+		}
+		script := string(rd.InlineScripts[0])
+		raw := strings.TrimSuffix(script[strings.Index(script, "pluginConfig.search=")+len("pluginConfig.search="):], ";")
+		var cfg map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
+			t.Fatalf("lang %q: config is not JSON: %v\n%s", lang, err, raw)
+		}
+		table, ok := cfg["synonyms"]
+		return string(table), ok
+	}
+
+	if _, ok := sent(t, newSearchPlugin(nil), "en"); ok {
+		t.Error("a site without synonyms sends a synonyms key")
+	}
+
+	// As YAML decodes them: a list for every language.
+	all := newSearchPlugin(map[string]any{"synonyms": []any{
+		[]any{"k8s", "kubernetes"},
+		map[string]any{"word": "db", "also": []any{"postgres", "sqlite"}},
+	}})
+	const want = `[["k8s","kubernetes"],{"also":["postgres","sqlite"],"word":"db"}]`
+	for _, lang := range []string{"", "en", "fr"} {
+		if got, _ := sent(t, all, lang); got != want {
+			t.Errorf("lang %q: synonyms = %s, want %s", lang, got, want)
+		}
+	}
+
+	// A map gives each language its own table. A regional code uses that of
+	// its base language, and a language without a table has none.
+	byLang := newSearchPlugin(map[string]any{"synonyms": map[string]any{
+		"en": []any{[]any{"k8s", "kubernetes"}},
+		"PT": []any{[]any{"bd", "banco de dados"}},
+	}})
+	for lang, want := range map[string]string{
+		"en": `[["k8s","kubernetes"]]`, "pt-BR": `[["bd","banco de dados"]]`, "pt": `[["bd","banco de dados"]]`, "fr": "",
+	} {
+		if got, _ := sent(t, byLang, lang); got != want {
+			t.Errorf("lang %q: synonyms = %s, want %s", lang, got, want)
+		}
+	}
+}
+
+// An entry that the search library would refuse is left out and named, so
+// that one wrong entry does not leave the site without search.
+func TestReadSearchSynonyms_LeavesOutWrongEntries(t *testing.T) {
+	s := readSearchSynonyms([]any{
+		[]any{"k8s", "kubernetes"},
+		[]any{"alone"},
+		[]any{"js", 7},
+		[]any{"dash", " - "},
+		"text",
+		map[string]any{"word": "db"},
+		map[string]any{"word": "db", "also": []any{}},
+		map[string]any{"word": "db", "also": []any{"sql"}, "both": true},
+		map[string]any{"word": "db", "also": []any{"postgres"}},
+	})
+	if got, _ := json.Marshal(s.forLang("en")); string(got) != `[["k8s","kubernetes"],{"also":["postgres"],"word":"db"}]` {
+		t.Errorf("table = %s", got)
+	}
+	if len(s.problems) != 7 {
+		t.Fatalf("problems = %d, want 7: %q", len(s.problems), s.problems)
+	}
+	if want := "synonyms entry 2 must be a list of two terms or more; ignored"; s.problems[0] != want {
+		t.Errorf("first problem = %q, want %q", s.problems[0], want)
+	}
+
+	for name, raw := range map[string]any{"a text": "k8s", "a number": 3} {
+		if s := readSearchSynonyms(raw); len(s.problems) != 1 || s.forLang("en") != nil {
+			t.Errorf("%s: problems = %q, table = %v", name, s.problems, s.forLang("en"))
+		}
+	}
+	lang := readSearchSynonyms(map[string]any{"en": "k8s", "fr": []any{[]any{"k8s"}}})
+	if len(lang.problems) != 2 || !strings.Contains(lang.problems[0], `for "en"`) || !strings.Contains(lang.problems[1], `entry 1 for "fr"`) {
+		t.Errorf("problems = %q", lang.problems)
+	}
+	if s := readSearchSynonyms(nil); len(s.problems) != 0 || s.forLang("en") != nil {
+		t.Errorf("no setting: %+v", s)
+	}
+}
+
+// The build reports the entries that were left out.
+func TestSearch_BuildDoneWarnsOfWrongSynonyms(t *testing.T) {
+	var warnings []engine.ValidationWarning
+	ctx := &BuildDoneContext{
+		Config:    config.Defaults(),
+		OutputDir: t.TempDir(),
+		Site:      &engine.SiteContext{BaseURL: "https://example.com"},
+	}
+	ctx.SetWarnings(&warnings)
+	p := newSearchPlugin(map[string]any{"synonyms": []any{[]any{"alone"}, []any{"k8s", "kubernetes"}}})
+	if err := p.Hooks.BuildDone(ctx); err != nil {
+		t.Fatalf("BuildDone failed: %v", err)
+	}
+	if len(warnings) != 1 || warnings[0].Field != "plugins.config.search.synonyms" || !strings.Contains(warnings[0].Message, "entry 1") {
+		t.Errorf("warnings = %+v", warnings)
+	}
+}

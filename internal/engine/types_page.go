@@ -269,6 +269,7 @@ type Frontmatter struct {
 
 	Tags               []string       `yaml:"tags"`
 	Categories         []string       `yaml:"categories"`
+	Keywords           []string       `yaml:"keywords"` // words the search finds the page by that its text does not have
 	ShowTags           *bool          `yaml:"show_tags"`
 	Transparent        bool           `yaml:"transparent"`
 	Tabs               *bool          `yaml:"tabs"` // on a collection's root _index.md: false turns the tab bar off

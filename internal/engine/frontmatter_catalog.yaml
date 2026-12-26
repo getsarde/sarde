@@ -155,6 +155,11 @@ categories:
         description: How much this page counts in search results. Below 1 lists it lower, above 1 higher.
         default: 1
 
+      - key: keywords
+        type: list
+        label: Search Keywords
+        description: Words that find this page in search and that its text does not have. They are never shown.
+
       - key: featured
         type: bool
         label: Featured

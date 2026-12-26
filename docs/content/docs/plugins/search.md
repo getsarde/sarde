@@ -25,6 +25,7 @@ Each page produces one page document plus one document per heading. The page's t
 | `content` | Text of the page before its first heading. On a page without headings, all of the page's text |
 | `section` | Collection name |
 | `tags` | Page tags |
+| `keywords` | `keywords` from the page's frontmatter. Left out when unset |
 | `version` | Page version ID (if versioned) |
 | `breadcrumb` | Collection > Section > Subsection path, matching the page's own breadcrumbs (transparent sections are left out) |
 | `weight` | `search_weight` from the page's frontmatter. Left out when unset or `1` |
@@ -59,6 +60,8 @@ plugins:
       exclude:
         - /admin/*
         - /drafts/*
+      synonyms:
+        - [k8s, kubernetes]
 ```
 
 | Option | Type | Default | Description |
@@ -66,10 +69,13 @@ plugins:
 | `max_content_length` | int | `0` | Maximum characters of text stored in the index for one page, counted after the HTML is stripped and shared by the page's sections in order. `0` means no limit: all of the page's text is indexed. With a limit, text past it is not searchable, and the build warns about each page that is cut. |
 | `index_code` | bool | `true` | Index the text of code blocks. Set to `false` to leave code blocks out and reduce index size. Inline code in a sentence is always indexed. |
 | `exclude` | string[] | `[]` | URL glob patterns for pages to exclude from the index. |
+| `synonyms` | list or map | `[]` | Terms that mean the same on the site. An entry is a group, a list of two terms or more that find each other, or `{ word, also }`, which works one way. A map from a language code to such a list gives each language its own. The table is sent to the search modal in `window.__SARDE__.pluginConfig.search.synonyms`, not written to the index. See [Search](/guides/search/#finding-a-page-by-words-it-does-not-contain). |
 
 Individual pages can opt out with `pagefind: false` in their frontmatter, and a section can opt out all of its descendants via `cascade: { pagefind: false }` in its `_index.md`. See [Search](/guides/search/#excluding-individual-pages) and the [frontmatter reference](/reference/frontmatter/).
 
 A page is listed lower or higher in the results with `search_weight` in its frontmatter, which a section can also set for its descendants via `cascade`. See [Search](/guides/search/#ranking-a-page-lower-or-higher).
+
+A page is found by words that its text does not have with `keywords` in its frontmatter. See [Search](/guides/search/#finding-a-page-by-words-it-does-not-contain).
 
 The global `search` config section controls whether search is enabled site-wide:
 

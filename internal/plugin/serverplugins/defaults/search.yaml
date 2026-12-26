@@ -16,3 +16,8 @@ fields:
     label: "Excluded Paths"
     hint: "Glob patterns matched against page URLs to leave out of the index"
     default: []
+  synonyms:
+    type: list
+    label: "Synonyms"
+    hint: "Terms that mean the same: groups such as [k8s, kubernetes], and one-way entries such as {word: db, also: [postgres]}"
+    default: []

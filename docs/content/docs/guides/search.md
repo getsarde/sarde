@@ -11,7 +11,7 @@ Every Sarde site ships with full-text search that runs in the reader's browser. 
 
 During `sarde build`, the search plugin extracts text from every page and writes one JSON index file per language (`search-index.<lang>.json`). The browser loads the index when the reader first opens search.
 
-Each page produces a primary document (title, description, content, tags, section) plus one document per `h2` to `h4` heading. Titles weigh 5x, tags 2.5x, and descriptions 2x against body content at 1x.
+Each page produces a primary document (title, description, content, tags, keywords, section) plus one document per `h2` to `h4` heading. Titles weigh 5x, tags and keywords 2.5x, and descriptions 2x against body content at 1x.
 
 ## Opening search
 
@@ -175,6 +175,59 @@ search_weight: 0.5
 → The changelog still appears for every query it matches, after pages that match as well as it does.
 
 The page's score and the scores of its sections are multiplied by the weight. The default is `1`, and a number above `1` lists the page higher. Set `search_weight` under `cascade` in a section's `_index.md` to apply it to every page in the section. A value that is not a number above `0` is ignored with a build warning.
+
+### Finding a page by words it does not contain
+
+Readers search with their own words: `hosting` for a page titled "Deploy the site", or `k8s` for "Kubernetes". Keywords add such words to one page, and synonyms cover a term on every page.
+
+List the words for one page under `keywords` in its frontmatter:
+
+```yaml
+---
+title: Deploy the site
+keywords: [hosting, go live]
+---
+```
+
+→ Searching `hosting` or `go live` lists "Deploy the site", though its text has neither. The page shows no sign of its keywords.
+
+A keyword counts as much as a tag, and half as much as a word of the title, so a page titled "Hosting" still comes first. Keywords match in other word forms and with a misspelling, as the text of a page does.
+
+For a term that readers write another way across the site, add synonyms to the search plugin config:
+
+```yaml title="sarde.yaml"
+plugins:
+  config:
+    search:
+      synonyms:
+        - [k8s, kubernetes]
+        - [regex, regexp, regular expression]
+        - { word: db, also: [postgres] }
+```
+
+→ Searching `k8s` lists the page titled "Kubernetes" and marks the word in its results. Searching `regex` finds "regular expressions".
+
+- **A list is a group:** each of its terms also finds the pages with the others.
+- **`{ word, also }` works one way:** `db` also finds the pages with "postgres", and `postgres` does not find the pages with "db".
+
+A synonym of several words is searched as a phrase, in any form of its words. A page found by a synonym scores a little lower than the same page found by the typed word. A search uses at most three other terms for a term, the first of its group.
+
+On a site in several languages, give each language its own list under its code:
+
+```yaml title="sarde.yaml"
+plugins:
+  config:
+    search:
+      synonyms:
+        en:
+          - [k8s, kubernetes]
+        fr:
+          - [bd, base de données]
+```
+
+→ French pages search with the French list. A language that is not named has no synonyms, and `pt-BR` uses the list of `pt` when it has none of its own.
+
+An entry of another shape is left out, and the build warns about it.
 
 ## Styling the search modal
 

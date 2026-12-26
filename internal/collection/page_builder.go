@@ -307,6 +307,13 @@ func mapFrontmatterToParams(page *engine.Page, fm *engine.Frontmatter, fmMap map
 	if fm.SearchWeight != nil {
 		page.Params["search_weight"] = *fm.SearchWeight
 	}
+	// The search plugin reads the keywords from Params; params: {keywords: ...}
+	// still wins.
+	if len(fm.Keywords) > 0 {
+		if _, set := page.Params["keywords"]; !set {
+			page.Params["keywords"] = fm.Keywords
+		}
+	}
 	if fm.Layout != "" {
 		page.Params["layout"] = fm.Layout
 	}
