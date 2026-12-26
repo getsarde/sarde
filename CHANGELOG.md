@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-26
+
 ### Added
 
 - **Keywords for search:** list words under `keywords` in a page's frontmatter, and search finds the page by them though its text does not have them. `keywords: [hosting]` makes `hosting` find a page titled "Deploy the site". The words are not shown on the page. See [Search](/guides/search/#finding-a-page-by-words-it-does-not-contain).
@@ -468,7 +470,8 @@ The first stable release. Everything below has accumulated since the 0.1.x previ
 - WebSocket hub uses ping/pong keepalive (30-second interval) to detect stale connections.
 - Unchanged headings are reused during incremental rebuilds, and link validation is scoped to changed pages only.
 
-[Unreleased]: https://github.com/getsarde/sarde/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/getsarde/sarde/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/getsarde/sarde/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/getsarde/sarde/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/getsarde/sarde/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/getsarde/sarde/compare/v1.7.0...v1.8.0

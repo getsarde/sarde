@@ -10,6 +10,8 @@ Notable changes to Sarde, grouped by release. Bug fixes, new features, and break
 
 ## Unreleased
 
+## 1.11.0 - 2026-12-26
+
 ### Added
 
 - **Keywords for search:** list words under `keywords` in a page's frontmatter, and search finds the page by them though its text does not have them. `keywords: [hosting]` makes `hosting` find a page titled "Deploy the site". The words are not shown on the page. See [Search](/guides/search/#finding-a-page-by-words-it-does-not-contain).
