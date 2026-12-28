@@ -264,12 +264,12 @@ The search button in the header is not part of the modal. Style it with the `.sa
 | Measure | Lantern | Pagefind 1.6.0 |
 |---------|---------|----------------|
 | Expected page listed first | 43 of 65 queries | 31 of 65 queries |
-| Expected page in the first five | 56 of 65 queries | 51 of 65 queries |
+| Expected page in the first five | 57 of 65 queries | 51 of 65 queries |
 | Title with a typo in one word, page in the first five | 99% | 22% to 24% |
 | Title typed correctly, page in the first five | 100% | 98% |
 | Downloaded for the first search | 1.9 MB | 159 KB |
 | Time to the first results | 2.5 s | 0.5 s |
-| Downloaded for the second search | Nothing | 54 KB |
+| Downloaded for the second search | Nothing | 55 KB |
 
 The difference in download size comes from the design. Lantern loads the index of the whole site once and then searches without the network. Pagefind splits its index into small files and loads the ones a query needs. The gap grows with the number of pages, so on a large site read by phone or on a slow connection, [reduce the index size](#index-size-and-excluded-urls).
 
