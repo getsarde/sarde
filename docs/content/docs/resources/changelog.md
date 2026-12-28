@@ -10,6 +10,8 @@ Notable changes to Sarde, grouped by release. Bug fixes, new features, and break
 
 ## Unreleased
 
+## 1.12.0 - 2026-12-28
+
 ### Added
 
 - **A setting for the search shortcut:** `search.shortcut` in `sarde.yaml` sets the keys that open search: one shortcut such as `"Mod+K"` or `"/"`, a list of shortcuts, or `false` for none. `Mod` is Cmd on macOS and Ctrl on other systems. The search button shows the first shortcut. A shortcut that is also the one of the Telescope palette gets a build warning. See [Search](/guides/search/#changing-the-shortcut).
@@ -17,6 +19,7 @@ Notable changes to Sarde, grouped by release. Bug fixes, new features, and break
 ### Changed
 
 - **Search ranks a close form of the typed word first:** searching `attribute` lists a page titled "Import attributes" before one titled "Attribution reporting". Both titles have a word with the same stem, and they counted the same before. A close form begins with the typed word, or the typed word begins with it. A title with the word exactly as typed still comes first.
+- **Search finds a word that is still being typed, with a typo in it:** `attrbut` found nothing, though `attrbute` found the pages about "attribute". It is now read as "attribut", the beginning of a word, and the search modal says so. This applies to the last word of a search, from six letters, when nothing else is found for it. A word that the site does not have is also read as the beginning of another one slightly more often.
 - **The default search shortcut is read more strictly:** search still opens with **Ctrl+K**, or **Cmd+K** on macOS. On macOS, Control+K no longer opens it: that key deletes to the end of a line in a text field there. Ctrl+Shift+K and Ctrl+Alt+K no longer open it either. On a keyboard that types no Latin letters, such as a Russian one, the key in the place of K opens it.
 
 ### Fixed

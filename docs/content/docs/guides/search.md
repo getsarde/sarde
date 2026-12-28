@@ -47,6 +47,8 @@ Quotation marks around words limit a search to the pages that have exactly those
 
 A misspelled word that is nowhere on the site is read as the common word that was most likely meant. Searching `positon` lists the pages about "position", with the note "Showing results for 'position'". Search corrects a letter that is wrong, missing or extra, two neighbouring letters swapped, and two words typed as one, in words of four or more letters.
 
+The last word of a search can also be unfinished. From six letters, `frontmtt` is read as "frontmatt" and lists the pages about "frontmatter".
+
 A misspelled word that a page does contain is searched as typed. When fewer than five pages have it, the pages with a far more common word one letter away are listed after them.
 
 A name with punctuation inside it, such as `max_content_length`, `box-shadow` or `sarde.yaml`, is found whole or by one of its words. Searching the whole name lists only the pages that contain it.
@@ -313,6 +315,8 @@ The test ran in December 2026, under these conditions:
 - **Download and time:** the median of five first visits on a simulated connection of 10 Mbit/s, with 40 ms of delay for each request. The files of the search window are not counted for either library.
 
 The test covers one English site of technical reference pages. Results on other sites and in other languages can differ.
+
+To run your own searches in both, open the [comparison page](https://getsarde.github.io/sarde-benchmark/compare/) of the [demo site](https://getsarde.github.io/sarde-benchmark/), which has the same MDN pages.
 
 ## Search highlighting
 
