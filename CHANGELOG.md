@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Search ranks a close form of the typed word first:** searching `attribute` lists a page titled "Import attributes" before one titled "Attribution reporting". Both titles have a word with the same stem, and they counted the same before. A close form begins with the typed word, or the typed word begins with it. A title with the word exactly as typed still comes first.
 - **The default search shortcut is read more strictly:** search still opens with **Ctrl+K**, or **Cmd+K** on macOS. On macOS, Control+K no longer opens it: that key deletes to the end of a line in a text field there. Ctrl+Shift+K and Ctrl+Alt+K no longer open it either. On a keyboard that types no Latin letters, such as a Russian one, the key in the place of K opens it.
 
 ### Fixed
