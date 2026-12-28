@@ -240,6 +240,7 @@ images:
 search:
   enabled: true
   provider: "lantern"
+  shortcut: "Mod+K"
 
 analytics:
   provider: ""

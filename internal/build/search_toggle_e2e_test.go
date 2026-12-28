@@ -150,7 +150,7 @@ func TestBuild_SearchHighlighter_PluginConfigSignal(t *testing.T) {
 	}
 
 	runtime := readFixture(t, distDir, "assets/js/static-search.js")
-	for _, want := range []string{`"query-param": pluginConfig.search_highlighter`, `"/assets/vendor/lantern/"`, `"lantern-ui.js"`, `"lantern-ui-loader.js"`} {
+	for _, want := range []string{`"query-param": pluginConfig.search_highlighter`, `"/assets/vendor/lantern/"`, `"lantern-ui.js"`, `from "../vendor/lantern/lantern-ui-loader.js"`} {
 		if !strings.Contains(runtime, want) {
 			t.Errorf("static-search.js should contain %q", want)
 		}

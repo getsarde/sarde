@@ -371,6 +371,8 @@ type ImageSettings struct {
 type SearchSettings struct {
 	Enabled  *bool  `yaml:"enabled"`
 	Provider string `yaml:"provider"`
+	// Shortcut has the keys that open the search modal. See SearchShortcut.
+	Shortcut SearchShortcut `yaml:"shortcut"`
 }
 
 // ---------------------------------------------------------------------------

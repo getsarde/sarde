@@ -368,6 +368,9 @@ func mergeImages(base, over *ImageSettings) {
 func mergeSearch(base, over *SearchSettings) {
 	mergeBoolP(&base.Enabled, over.Enabled)
 	mergeStr(&base.Provider, over.Provider)
+	if over.Shortcut.Set {
+		base.Shortcut = over.Shortcut
+	}
 }
 
 func mergeIcons(base, over *IconSettings) {

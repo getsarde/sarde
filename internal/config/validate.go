@@ -22,6 +22,7 @@ func Validate(cfg *SiteConfig, knownPlugins []string) (errs []validate.Error, wa
 	validateEnums(&c, cfg)
 	validateRanges(&c, cfg)
 	validateInterdependencies(&c, cfg)
+	validateSearchShortcut(&c, cfg)
 	validateCollections(&c, cfg)
 	validateCollectionSort(&w, cfg)
 	validateSliceElements(&c, cfg, knownPlugins)
@@ -72,6 +73,18 @@ func validateEnums(c *validate.Checker, cfg *SiteConfig) {
 	c.OneOf("markdown.asides.style", cfg.Markdown.Asides.Style, []string{"classic", "galaxy"})
 	c.OneOf("theme.web_fonts", cfg.Theme.WebFonts, webfonts.Providers)
 	c.OneOf("build.last_updated", string(cfg.Build.LastUpdated), []string{"git", "mtime", "false", "off", "none"})
+}
+
+// --- Search shortcut ---
+
+// validateSearchShortcut refuses a shortcut the search library cannot read:
+// in the browser it would stop the search from opening at all.
+func validateSearchShortcut(c *validate.Checker, cfg *SiteConfig) {
+	for _, text := range cfg.Search.Shortcut.List() {
+		if _, err := ParseSearchShortcut(text); err != nil {
+			c.Check("search.shortcut", text, false, "not a shortcut: write one key, after Mod, Ctrl, Alt or Shift, such as \"Mod+K\" or \"/\"")
+		}
+	}
 }
 
 // --- Range checks ---

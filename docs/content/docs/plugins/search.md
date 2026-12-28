@@ -5,7 +5,7 @@ sidebar:
   order: 39
 ---
 
-Builds a JSON search index at build time and ships the Lantern client-side search library. Every page gets the search script injected, and the search UI is available via ::kbd[Ctrl+K] (or ::kbd[Cmd+K] on macOS). Enabled by default.
+Builds a JSON search index at build time and ships the Lantern client-side search library. Every page gets the search script injected, and the search UI is available via ::kbd[Ctrl+K] (or ::kbd[Cmd+K] on macOS), or the keys that [`search.shortcut`](/guides/search/#changing-the-shortcut) sets. Enabled by default.
 
 ## How it works
 

@@ -15,7 +15,7 @@ Each page produces a primary document (title, description, content, tags, keywor
 
 ## Opening search
 
-Press **Ctrl+K** (Windows and Linux) or **Cmd+K** (macOS), or click the search button in the header.
+Press **Ctrl+K** (Windows and Linux) or **Cmd+K** (macOS), or click the search button in the header. A site can [change the shortcut](#changing-the-shortcut).
 
 → A modal appears with a search input, keyboard hints, and a results list.
 
@@ -53,7 +53,7 @@ A name with punctuation inside it, such as `max_content_length`, `box-shadow` or
 
 On a site with sections, chips above the results limit the search to one section. Each chip shows how many pages the query finds there.
 
-Use the arrow keys to move through the rows, Enter to open a page or section, and Escape or **Ctrl+K** to close the modal.
+Use the arrow keys to move through the rows, Enter to open a page or section, and Escape or the shortcut to close the modal.
 
 ### Full-search mode
 
@@ -96,7 +96,7 @@ For example, searching "photosynthesis" might return:
 
 ## Configuration
 
-Search needs no configuration. These settings turn it off, translate its labels, and control which pages reach the index.
+Search needs no configuration. These settings turn it off, change its shortcut, translate its labels, and control which pages reach the index.
 
 ### Enable or disable search
 
@@ -115,6 +115,38 @@ To hide only the header button and keep the index and modal, use `header.search`
 header:
   search: false
 ```
+
+### Changing the shortcut
+
+Search opens with **Ctrl+K**, or **Cmd+K** on macOS. To open it with other keys, set `search.shortcut` in `sarde.yaml`:
+
+```yaml title="sarde.yaml"
+search:
+  shortcut: ["Mod+K", "/"]
+```
+
+→ **Ctrl+K** and **/** both open search, and close it again. The search button shows the first shortcut of the list.
+
+A shortcut is one key, alone or after modifiers, joined by `+`:
+
+| Part | Values |
+|------|--------|
+| Modifier | `Mod`, `Ctrl`, `Alt` or `Shift`. `Mod` is Cmd on macOS and Ctrl on other systems. |
+| Key | A letter, a digit, `F1` to `F12`, or a punctuation character other than `+`. |
+
+`search.shortcut` takes one of these values:
+
+| Value | Result |
+|-------|--------|
+| `"Mod+K"` | One shortcut. This is the default. |
+| `["Mod+K", "/"]` | Several shortcuts. Each one opens search. |
+| `false` | No shortcut. The search button still opens search, and shows no keys. |
+
+Write each shortcut in quotes, because YAML gives some punctuation characters a meaning of their own.
+
+- **Plain keys:** a shortcut without `Mod` or `Ctrl`, such as `/`, does nothing while the reader types in a field.
+- **Mistakes:** a value that is not a shortcut, such as `"Cmd+K"`, stops the build with an error that names `search.shortcut`.
+- **Telescope:** the [Telescope](/plugins/telescope/) palette opens with Ctrl or Cmd and a key of its own, `/` by default. With both plugins on, a search shortcut with the same keys, such as `"Mod+/"`, opens Telescope and not search. The build warns about it.
 
 ### Translating the search UI
 

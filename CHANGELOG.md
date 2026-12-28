@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A setting for the search shortcut:** `search.shortcut` in `sarde.yaml` sets the keys that open search: one shortcut such as `"Mod+K"` or `"/"`, a list of shortcuts, or `false` for none. `Mod` is Cmd on macOS and Ctrl on other systems. The search button shows the first shortcut. A shortcut that is also the one of the Telescope palette gets a build warning. See [Search](/guides/search/#changing-the-shortcut).
+
+### Changed
+
+- **The default search shortcut is read more strictly:** search still opens with **Ctrl+K**, or **Cmd+K** on macOS. On macOS, Control+K no longer opens it: that key deletes to the end of a line in a text field there. Ctrl+Shift+K and Ctrl+Alt+K no longer open it either. On a keyboard that types no Latin letters, such as a Russian one, the key in the place of K opens it.
+
+### Fixed
+
+- **Search is ready when the page has loaded:** the search script fetched the code for the shortcut and the search button in a second step, after the page had finished loading. A press of the shortcut or a click on the button in that moment did nothing, as could happen on a slow connection. The browser now loads both with the page.
+
 ## [1.11.0] - 2026-12-26
 
 ### Added

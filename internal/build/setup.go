@@ -161,6 +161,36 @@ func ReservedPluginNames(projectDir string) []string {
 	return names
 }
 
+// warnSearchShortcutClash reports a search shortcut that is also Telescope's.
+// Telescope opens with Ctrl or Command and its shortcut_key, and its listener
+// runs before the one of the search, so the search would never open.
+func warnSearchShortcutClash(cfg *config.SiteConfig, enabled []string) []engine.ValidationWarning {
+	on := make(map[string]bool, len(enabled))
+	for _, name := range enabled {
+		on[name] = true
+	}
+	if !on["search"] || !on["telescope"] {
+		return nil
+	}
+	key := "/"
+	if v, ok := cfg.Plugins.Config["telescope"]["shortcut_key"].(string); ok && v != "" {
+		key = v
+	}
+	for _, text := range cfg.Search.Shortcut.List() {
+		keys, err := config.ParseSearchShortcut(text)
+		if err != nil || !(keys.Mod || keys.Ctrl) || keys.Alt || keys.Shift || !strings.EqualFold(keys.Key, key) {
+			continue
+		}
+		return []engine.ValidationWarning{{
+			File:  "sarde.yaml",
+			Field: "search.shortcut",
+			Message: fmt.Sprintf("%q also opens the Telescope palette (plugins.config.telescope.shortcut_key is %q), "+
+				"which takes the keys first: search will not open with it. Change one of the two", text, key),
+		}}
+	}
+	return nil
+}
+
 // warnUnusedPluginConfig reports plugins.config entries whose plugin is not
 // active, and whose settings are therefore silently ignored. External plugins
 // are enabled by their presence under plugins/ rather than by plugins.enabled,

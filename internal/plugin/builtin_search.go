@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/getsarde/sarde/internal/config"
 	"github.com/getsarde/sarde/internal/engine"
 	"github.com/getsarde/sarde/internal/plugin/cfgutil"
 )
@@ -18,6 +19,9 @@ import (
 //go:embed all:search_assets
 var searchAssetsFS embed.FS
 
+// searchRuntimeScripts are module scripts: static-search.js imports the loader
+// of the search modal, so the browser has both before a page counts as
+// loaded, and the search button and the shortcut work from then on.
 var searchRuntimeScripts = []string{
 	"/assets/js/static-search.js",
 }
@@ -119,6 +123,13 @@ func newSearchPlugin(cfg map[string]any) *Plugin {
 		if table := synonyms.forLang(lang); len(table) > 0 {
 			search["synonyms"] = table
 		}
+		// "shortcut" has the keys that open search, for the loader of the
+		// modal: false, one shortcut or a list (search.shortcut).
+		if ctx.Site != nil {
+			if site, ok := ctx.Site.Config.(*config.SiteConfig); ok && site != nil {
+				search["shortcut"] = site.Search.Shortcut.Browser()
+			}
+		}
 		jsonBytes, _ := json.Marshal(search)
 		// Merge form: other plugins (clientplugins, telescope) share
 		// window.__SARDE__.pluginConfig and must not be clobbered.
@@ -136,7 +147,7 @@ func newSearchPlugin(cfg map[string]any) *Plugin {
 		Hooks: PluginHooks{
 			BeforeRender: func(ctx *BeforeRenderContext) error {
 				for _, s := range searchRuntimeScripts {
-					ctx.RouteData.Scripts = appendUniqueScript(ctx.RouteData.Scripts, s)
+					ctx.RouteData.ModuleScripts = appendUniqueScript(ctx.RouteData.ModuleScripts, s)
 				}
 				lang := ""
 				if ctx.Page != nil {

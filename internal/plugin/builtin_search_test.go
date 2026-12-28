@@ -698,8 +698,9 @@ func TestSearch_BeforeRenderAppendsScripts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BeforeRender: %v", err)
 	}
-	if len(rd.Scripts) != 1 {
-		t.Fatalf("expected 1 script appended, got %d: %v", len(rd.Scripts), rd.Scripts)
+	// A module script: static-search.js imports the loader of the modal.
+	if len(rd.ModuleScripts) != 1 || len(rd.Scripts) != 0 {
+		t.Fatalf("expected 1 module script and no plain one, got %v and %v", rd.ModuleScripts, rd.Scripts)
 	}
 	if len(rd.InlineScripts) != 1 {
 		t.Fatalf("expected 1 inline strings script, got %d", len(rd.InlineScripts))

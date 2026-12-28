@@ -1,23 +1,26 @@
 // Connects the search modal, the <lantern-modal> element of Search.html, to
 // this site. The modal and the search are the Lantern library's, vendored in
-// assets/vendor/lantern/. This script gives the element its settings and
-// loads the loader, which binds the search buttons and Ctrl+K or Cmd+K. The
-// loader fetches the modal, the library, the index and the stemmer when a
-// reader first reaches for search.
-(function () {
-  if (/Mac/.test(navigator.platform) || /Mac/.test(navigator.userAgent)) {
-    document.documentElement.classList.add("is-mac");
-  }
+// assets/vendor/lantern/. This script gives the element its settings, and
+// binds the search buttons and the shortcut of the site (search.shortcut).
+//
+// It is a module that imports the loader of the modal, so the browser has
+// both before a page counts as loaded, and the buttons and the shortcut work
+// from then on. The loader fetches the modal, the library, the index and the
+// stemmer when a reader first reaches for search.
+import { bindSearch, isMac } from "../vendor/lantern/lantern-ui-loader.js";
 
-  const modal = document.getElementById("sarde-search-modal");
-  if (!modal) return;
+// search.css shows the keys of a Mac on the search button with this class.
+if (isMac()) document.documentElement.classList.add("is-mac");
 
+const modal = document.getElementById("sarde-search-modal");
+if (modal) {
   const site = window.__SARDE__ || {};
-  // This script is deferred, so every inline plugin config script has run.
+  // A module runs after the page is read, so every inline plugin config
+  // script has run.
   const pluginConfig = site.pluginConfig || {};
   // From the search plugin, for the language of the page: the strings, by the
-  // names the modal knows them by, the name of the stemmer module, and the
-  // synonyms of the site.
+  // names the modal knows them by, the name of the stemmer module, the
+  // synonyms of the site, and the shortcut.
   const config = pluginConfig.search || {};
   const base = (site.basePath || "/").replace(/\/$/, "");
   const vendor = base + "/assets/vendor/lantern/";
@@ -44,11 +47,13 @@
     if (settings[name]) modal.setAttribute(name, settings[name]);
   }
 
-  import(vendor + "lantern-ui-loader.js").then(function (loader) {
-    loader.bindSearch({
-      load: function () { return import(vendor + "lantern-ui.js"); },
-      modal: modal,
-      triggers: "[data-search-trigger]"
-    });
-  });
-})();
+  const binding = {
+    load: function () { return import(vendor + "lantern-ui.js"); },
+    modal: modal,
+    triggers: "[data-search-trigger]"
+  };
+  // One shortcut, a list, or false for none. Without it, the loader binds
+  // Ctrl+K, or Command+K on a Mac.
+  if ("shortcut" in config) binding.shortcut = config.shortcut;
+  bindSearch(binding);
+}

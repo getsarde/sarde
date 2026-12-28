@@ -102,6 +102,9 @@ images:
 search:
   enabled: true
   provider: "lantern"
+  # The keys that open search: one shortcut, a list such as ["Mod+K", "/"], or
+  # false for none. Mod is Command on a Mac and Ctrl on other computers.
+  shortcut: "Mod+K"
 
 icons:
   # Icon set used for bare (prefixless) names. Bundled set: lucide.
