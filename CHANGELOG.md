@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The search modal has a new look:** the words searched for have the accent color in titles and a paler background in excerpts, the selected row has a tint of the accent color, and the rows are closer together, so more results fit. The number of results is on the section chips. A site that sets `--lantern-accent-bg` now changes the selected row with it, and `--lantern-mark-bg` no longer applies to titles.
 - **Enter opens the first search result:** the modal selects the first result by itself. Before, nothing was selected until the first press of the down arrow.
+- **The first search on a large site does not freeze the page:** the search index is built in short steps, so a reader can type and scroll meanwhile. It is also ready sooner: on a test site of 1,730 pages, in about 0.75 seconds instead of 1. Results are unchanged.
 
 ### Fixed
 

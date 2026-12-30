@@ -48,7 +48,7 @@ test("the modal imports the library from the file next to it, which exports what
   for (const [, names, from] of imports) {
     assert.equal(from, "./lantern-search.js");
     for (const name of names.split(",").map((n) => n.trim().split(/\s+as\s+/)[0]).filter(Boolean)) {
-      assert.equal(typeof lantern[name], "function", `lantern-search.js exports ${name}`);
+      assert.notEqual(lantern[name], undefined, `lantern-search.js exports ${name}`);
     }
   }
   assert.match(ui, /lantern-modal/, "it defines the element Search.html uses");

@@ -31,8 +31,8 @@ License:   MIT (same terms as the MIT section below)
 Copyright: Copyright (c) 2026 FrostyBee
 
 Component: MiniSearch 7.2.0
-           (the index inside lantern-search.js started as a copy of its
-           source, tag v7.2.0)
+           (the scoring in lantern-search.js follows its source, tag v7.2.0,
+           which the index started as a copy of)
 Source:    https://github.com/lucaong/minisearch
 License:   MIT (same terms as the MIT section below)
 Copyright: Copyright 2022 Luca Ongaro
