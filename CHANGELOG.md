@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The search modal has a new look:** the words searched for have the accent color in titles and a paler background in excerpts, the selected row has a tint of the accent color, and the rows are closer together, so more results fit. The number of results is on the section chips. A site that sets `--lantern-accent-bg` now changes the selected row with it, and `--lantern-mark-bg` no longer applies to titles.
+- **Enter opens the first search result:** the modal selects the first result by itself. Before, nothing was selected until the first press of the down arrow.
+
+### Fixed
+
+- **Search excerpts begin and end with whole words:** a result could show "...xplains what a search finds".
+- **The results list keeps its place while you scroll:** in full-search mode it could jump back to the selected row when more pages were added.
+
 ## [1.12.0] - 2026-12-28
 
 ### Added

@@ -13,7 +13,7 @@
 	  --lantern-accent: var(--sd-text-accent);
 	  --lantern-accent-bg: var(--sd-bg-accent-subtle);
 	  --lantern-focus-ring: var(--sd-focus-ring, var(--sd-blue));
-	  --lantern-mark-bg: oklch(0.96 0.12 99);
+	  --lantern-mark-bg: oklch(0.97 0.07 99);
 	  --lantern-mark-text: currentColor;
 	  --lantern-backdrop: rgba(255,255,255,0.85);
 	  --lantern-panel-border: transparent;
@@ -22,7 +22,7 @@
 	:root[data-theme="dark"] .sarde-search-modal {
 	  --lantern-bg: var(--sd-bg-surface, #1e1e2e);
 	  --lantern-surface: var(--sd-hover);
-	  --lantern-mark-bg: oklch(0.45 0.10 67);
+	  --lantern-mark-bg: oklch(0.39 0.07 67);
 	  --lantern-mark-text: oklch(0.97 0.07 102);
 	  --lantern-backdrop: rgba(0,0,0,0.5);
 	  --lantern-panel-border: var(--sd-border);

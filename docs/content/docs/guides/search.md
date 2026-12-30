@@ -55,7 +55,7 @@ A name with punctuation inside it, such as `max_content_length`, `box-shadow` or
 
 On a site with sections, chips above the results limit the search to one section. Each chip shows how many pages the query finds there.
 
-Use the arrow keys to move through the rows, Enter to open a page or section, and Escape or the shortcut to close the modal.
+The first result is selected as soon as the results are listed, so Enter opens it. Use the arrow keys to move through the rows, Enter to open a page or section, and Escape or the shortcut to close the modal.
 
 ### Full-search mode
 
@@ -279,13 +279,13 @@ The modal takes its colors from the [theme tokens](/reference/theme-tokens/), so
 |----------|------|
 | `--lantern-font`, `--lantern-font-size` | The typeface, and the size that every other size follows |
 | `--lantern-bg`, `--lantern-text`, `--lantern-text-muted`, `--lantern-border` | The panel and its text |
-| `--lantern-surface` | A row that is selected or under the pointer |
-| `--lantern-accent`, `--lantern-accent-bg` | The **Show N more sections** row, and the selected row in full-search mode |
-| `--lantern-mark-bg`, `--lantern-mark-text` | The highlighted words |
+| `--lantern-surface` | A row or a button under the pointer, and the keys in the footer |
+| `--lantern-accent`, `--lantern-accent-bg` | The highlighted words in titles, the selected row, the chosen section chip and the **Show N more sections** row |
+| `--lantern-mark-bg`, `--lantern-mark-text` | The highlighted words in excerpts |
 | `--lantern-backdrop`, `--lantern-panel-border`, `--lantern-shadow`, `--lantern-radius` | The layer over the page, and the edge of the panel |
 | `--lantern-width`, `--lantern-width-full` | The width of the modal, and its width in full-search mode |
 | `--lantern-results-height` | The maximum height of the results list |
-| `--lantern-focus-ring` | The focus outline |
+| `--lantern-focus-ring` | The line under the search field, and the outline of other focused controls |
 
 The colors have separate values in dark mode. To change one there, set it under `:root[data-theme="dark"] .sarde-search-modal`.
 
