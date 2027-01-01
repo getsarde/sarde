@@ -19,6 +19,8 @@ Navigate between slides using the toolbar buttons or keyboard:
 | Last slide | `End` |
 | Go to slide N | `G`, then type the number |
 
+After you select a toolbar button, `Space` and `Enter` press that button again. Use the arrow keys or `Page Up` and `Page Down` to change slides from there.
+
 Select the slide counter in the toolbar to type a slide number directly.
 
 On a page in a right-to-left language, the deck runs right to left: `Arrow Left` moves forward and `Arrow Right` moves back.
