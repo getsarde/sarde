@@ -24,6 +24,7 @@ import (
 	"github.com/getsarde/sarde/internal/plugin/external"
 	"github.com/getsarde/sarde/internal/plugin/katex"
 	"github.com/getsarde/sarde/internal/plugin/mermaid"
+	"github.com/getsarde/sarde/internal/plugin/slideviewer"
 	"github.com/getsarde/sarde/internal/plugin/socialcards"
 	"github.com/getsarde/sarde/internal/plugin/telescope"
 	"github.com/getsarde/sarde/internal/workers"
@@ -42,6 +43,8 @@ func registerSubpackagePlugins(mgr *plugin.Manager, enabled []string, configs ma
 			mgr.Register(katex.New(configs[name]))
 		case "mermaid":
 			mgr.Register(mermaid.New(configs[name]))
+		case slideviewer.Name:
+			mgr.Register(slideviewer.New(configs[name]))
 		case "announcements":
 			// Registered in Build() after stringTable is available (needs i18n).
 		case "telescope":
@@ -127,7 +130,7 @@ func buildResolverRegistries(collections map[string]*engine.Collection) ([]strin
 
 // subpackagePluginNames lists Go subpackage plugins registered via
 // registerSubpackagePlugins (not in plugin.BuiltinNames()).
-var subpackagePluginNames = []string{"katex", "mermaid", "announcements", "social_cards", "telescope"}
+var subpackagePluginNames = []string{"katex", "mermaid", "announcements", "social_cards", "telescope", slideviewer.Name}
 
 // KnownPluginNames returns the union of all valid plugin names from the
 // Go-side registry, subpackage plugins, client-side manifest, and external
@@ -189,6 +192,42 @@ func warnSearchShortcutClash(cfg *config.SiteConfig, enabled []string) []engine.
 		}}
 	}
 	return nil
+}
+
+// warnPresentationWithoutViewer reports pages with the presentation layout on
+// a site whose plugins.enabled list leaves slideviewer out. The list replaces
+// the default one, so the omission is easy to miss and the decks become plain
+// pages. Naming the plugin in plugins.disabled is a choice and is not reported.
+func warnPresentationWithoutViewer(cfg *config.SiteConfig, pages []*engine.Page) []engine.ValidationWarning {
+	if slices.Contains(cfg.Plugins.Enabled, slideviewer.Name) || slices.Contains(cfg.Plugins.Disabled, slideviewer.Name) {
+		return nil
+	}
+	for _, p := range pages {
+		if !isPresentationPage(p) {
+			continue
+		}
+		return []engine.ValidationWarning{{
+			File:  "sarde.yaml: plugins.enabled",
+			Field: "plugin",
+			Message: fmt.Sprintf("the site has pages with the presentation layout, but the %q plugin is not enabled, so they show as plain pages. "+
+				"Add it to plugins.enabled, or to plugins.disabled to keep them plain", slideviewer.Name),
+			Level: "warning",
+		}}
+	}
+	return nil
+}
+
+// isPresentationPage reports whether the page renders with the presentation
+// layout: its own or cascaded layout, else that of its collection. A page
+// outside a collection never does; its template ignores the layout field.
+func isPresentationPage(p *engine.Page) bool {
+	if p.Collection == nil {
+		return false
+	}
+	if v, ok := p.Params["layout"].(string); ok && v != "" {
+		return engine.ResolveLayout(v) == engine.LayoutPresentation
+	}
+	return p.Collection.Config != nil && p.Collection.Config.Layout == engine.LayoutPresentation
 }
 
 // warnUnusedPluginConfig reports plugins.config entries whose plugin is not

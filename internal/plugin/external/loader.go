@@ -68,6 +68,11 @@ func LoadAll(mgr *plugin.Manager, projectDir string, cfg *config.SiteConfig, res
 			warnings = append(warnings, pluginWarning(manifestRef, err.Error()))
 			continue
 		}
+		if reservedSet[slug] && slug == formerExternalSlug {
+			warnings = append(warnings, pluginWarning(manifestRef,
+				fmt.Sprintf("SlideViewer is now built into Sarde, so this copy is not used; delete %s/%s", consts.DirPlugins, slug)))
+			continue
+		}
 		if reservedSet[slug] {
 			warnings = append(warnings, pluginWarning(manifestRef,
 				fmt.Sprintf("slug %q conflicts with a built-in plugin name; rename the plugin directory and slug", slug)))
@@ -216,6 +221,11 @@ func directiveCollisionWarnings(directiveDirs []string) []engine.ValidationWarni
 	}
 	return warnings
 }
+
+// formerExternalSlug is the plugin that was distributed as an external plugin
+// before it became a built-in one. A copy left in a project gets a message of
+// its own, since the advice to rename the slug would load the viewer twice.
+const formerExternalSlug = "slideviewer"
 
 // newExternalPlugin synthesizes the hook functions for one manifest:
 // BeforeRender appends asset URLs when the inject condition matches,

@@ -53,7 +53,7 @@ Defaults can be overridden through `sarde.yaml`, CLI flags, or environment varia
 - Content-hash fingerprinting for cache busting
 - HTML/CSS/JS minification
 
-**Built-in plugins** (13 enabled by default)
+**Built-in plugins** (14 enabled by default)
 - `sitemap`, `robots`, `rss`, `atom` for standard web outputs
 - `seo` for Open Graph and Twitter Card meta tags
 - `social_cards` for server-side OG image generation
@@ -61,6 +61,7 @@ Defaults can be overridden through `sarde.yaml`, CLI flags, or environment varia
 - `link_validator` for internal/external broken link detection
 - `content_lint` for heading structure, image alt text, and frontmatter validation
 - `katex`, `mermaid` for math and diagram asset injection
+- `slideviewer` for interactive slide decks on pages with the presentation layout
 - `redirects` for redirect stubs (HTML, Netlify/Cloudflare `_redirects`, Vercel `vercel.json`)
 - `llms_txt` for LLM-friendly site index
 

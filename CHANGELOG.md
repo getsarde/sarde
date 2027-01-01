@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Slide decks work without installing a plugin:** SlideViewer, which shows pages with the `presentation` layout as slide decks, is built into Sarde and enabled by default. It was an external plugin before. A site that sets `plugins.enabled` must add `slideviewer` to the list, and the build warns when a site has decks and the plugin is missing. Delete a `plugins/slideviewer/` folder left from the external plugin: it is no longer used. See [SlideViewer](/plugins/slideviewer/).
+- **Slide decks follow right-to-left pages:** on a page in a right-to-left language, the deck's layout is mirrored and the left arrow key moves forward. `Space` and `Enter` also go to the next slide, and `Backspace` to the previous one.
+
 ### Changed
 
 - **The search modal has a new look:** the words searched for have the accent color in titles and a paler background in excerpts, the selected row has a tint of the accent color, and the rows are closer together, so more results fit. The number of results is on the section chips. A site that sets `--lantern-accent-bg` now changes the selected row with it, and `--lantern-mark-bg` no longer applies to titles.

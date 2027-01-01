@@ -52,6 +52,7 @@ func (b *SiteBuilder) phaseAssemble(s *buildState) error {
 	// match only in fallback-generated lanes are not falsely flagged.
 	s.warnings = append(s.warnings, collection.CollectSidebarOverrideWarnings(s.collections)...)
 	s.warnings = append(s.warnings, collection.CollectNavYAMLWarnings(s.collections, s.contentDir)...)
+	s.warnings = append(s.warnings, warnPresentationWithoutViewer(b.config, allPages)...)
 
 	// Build taxonomies. Multi-language sites get per-language maps; single-
 	// language sites build one map with lang="". Permalink resolution on the

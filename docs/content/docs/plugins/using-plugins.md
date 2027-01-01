@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-Plugins add behavior to the build process or the generated site. Sarde ships with 26 built-in plugins split into two categories: server-side plugins that run during `sarde build`, and client-side plugins that inject JavaScript and CSS into the generated pages. Plugins installed into a project's `plugins/` directory are covered separately in [External Plugins](/plugins/external-plugins/).
+Plugins add behavior to the build process or the generated site. Sarde ships with 27 built-in plugins split into two categories: server-side plugins that run during `sarde build`, and client-side plugins that inject JavaScript and CSS into the generated pages. Plugins installed into a project's `plugins/` directory are covered separately in [External Plugins](/plugins/external-plugins/).
 
 ## Enabling and disabling plugins
 
@@ -71,7 +71,7 @@ Each plugin documents its own configuration options. Options not specified fall 
 
 ## Default plugins
 
-Thirteen plugins are enabled by default. Thirteen more are available but must be added to `plugins.enabled` to activate.
+Fourteen plugins are enabled by default. Thirteen more are available but must be added to `plugins.enabled` to activate.
 
 Plugin slugs are snake_case (`scroll_to_top`, `keyboard_nav`, and so on). Older sites may still reference the former kebab-case spellings, such as `scroll-to-top`. Those still work, but each one emits a deprecation warning at build time and should be migrated to the snake_case form. The same applies to the `scroll_to_top` plugin's config keys, which moved from camelCase (`showTooltip`) to snake_case (`show_tooltip`): the old keys are still accepted, with a build warning, until they are updated.
 
@@ -91,9 +91,8 @@ Plugin slugs are snake_case (`scroll_to_top`, `keyboard_nav`, and so on). Older 
 | [`llms_txt`](/plugins/llms-txt) | Server | Writes `llms.txt` for LLM-friendly site summaries. |
 | [`katex`](/plugins/katex) | Server | Injects KaTeX runtime assets on pages with math content. |
 | [`mermaid`](/plugins/mermaid) | Server | Injects Mermaid runtime assets on pages with diagrams. |
+| [`slideviewer`](/plugins/slideviewer) | Server | Shows pages with the `presentation` layout as slide decks. |
 | [`social_cards`](/plugins/social-cards) | Server | Auto-generates Open Graph images (1200x630). |
-
-[SlideViewer](/plugins/slideviewer) is distributed separately as an [external plugin](/plugins/external-plugins) and activates by presence in your project's `plugins/` directory.
 
 ### Disabled by default
 

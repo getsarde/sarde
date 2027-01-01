@@ -106,6 +106,19 @@ License:   MIT (same terms as the MIT section below)
 Copyright: Copyright (c) 2013-2020 Khan Academy and other contributors
 
 ================================================================================
+EMBEDDED ASSETS: SLIDEVIEWER
+================================================================================
+
+The slideviewer plugin embeds the SlideViewer bundle and copies it into built
+sites (internal/plugin/slideviewer/assets).
+
+Component: SlideViewer (slideviewer.js and slideviewer.css)
+           The version is in internal/plugin/slideviewer/VERSION.
+Source:    https://github.com/frostybee/slide-viewer
+License:   MIT (same terms as the MIT section below)
+Copyright: Copyright (c) 2024-2026 FrostyBee
+
+================================================================================
 EMBEDDED ASSETS: MERMAID
 ================================================================================
 

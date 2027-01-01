@@ -1,0 +1,6 @@
+fields:
+  always:
+    type: toggle
+    label: "Load on All Pages"
+    hint: "Load the viewer on every page instead of only on pages with the presentation layout"
+    default: false

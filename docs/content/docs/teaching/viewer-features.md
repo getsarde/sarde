@@ -11,19 +11,21 @@ The SlideViewer is the client-side runtime that turns rendered HTML into an inte
 
 Navigate between slides using the toolbar buttons or keyboard:
 
-| Action | Keyboard | Touch |
-|--------|----------|-------|
-| Next slide | `Arrow Right`, `Arrow Down`, `Page Down` | Swipe left |
-| Previous slide | `Arrow Left`, `Arrow Up`, `Page Up` | Swipe right |
-| First slide | `Home` | - |
-| Last slide | `End` | - |
-| Go to slide N | `G`, then type the number | Tap slide counter |
+| Action | Keyboard |
+|--------|----------|
+| Next slide | `Arrow Right`, `Page Down`, `Space`, `Enter` |
+| Previous slide | `Arrow Left`, `Page Up`, `Backspace` |
+| Slide overview (first slide) | `Home` |
+| Last slide | `End` |
+| Go to slide N | `G`, then type the number |
 
-The slide counter in the toolbar is clickable. Tap it to type a slide number directly.
+Select the slide counter in the toolbar to type a slide number directly.
+
+On a page in a right-to-left language, the deck runs right to left: `Arrow Left` moves forward and `Arrow Right` moves back.
 
 ## Slide overview
 
-Press the grid button or `O` to show a thumbnail overview of all slides. Click any thumbnail to jump to that slide.
+Press the grid button or `Home` to show a thumbnail overview of all slides. Click any thumbnail to jump to that slide.
 
 ## Table of contents
 
@@ -33,7 +35,7 @@ The TOC updates automatically when switching between slide mode and reading mode
 
 ## Search
 
-Press `/` to open the search modal. Type a keyword to filter slides by content. Results show the slide number and a text snippet with the match highlighted.
+Press `/` or `F` to open the search modal. Type a keyword to filter slides by content. Results show the slide number and a text snippet with the match highlighted.
 
 The sidebar also has a quick-filter input that narrows the TOC entries.
 
@@ -81,11 +83,11 @@ Press `L` to activate the laser pointer overlay. Draw annotations directly on sl
 | Rectangle | Click and drag |
 | Line | Click and drag |
 
-Press `S` to open the laser pointer settings modal. Configure color, thickness, fade duration, and reverse-fade behavior. Settings are saved to `localStorage`.
+While the laser pointer is active, press `S` to open its settings modal. Configure color, thickness, fade duration, and reverse-fade behavior. Settings are saved to `localStorage`.
 
 ## Fullscreen
 
-Press `F` to toggle fullscreen mode. In standalone mode (slides collection pages), the browser's fullscreen API is used. The viewer exits fullscreen when closing the presentation.
+Use the fullscreen button in the toolbar to enter or leave fullscreen mode. The viewer exits fullscreen when closing the presentation.
 
 ## Keyboard shortcuts
 
@@ -93,20 +95,18 @@ Press `?` to show the full keyboard shortcuts modal.
 
 | Key | Action |
 |-----|--------|
-| `Arrow Left/Right` | Previous / Next slide |
-| `Arrow Up/Down` | Previous / Next slide |
+| `Arrow Left/Right` | Previous / Next slide (swapped in a right-to-left deck) |
 | `Page Up/Down` | Previous / Next slide |
-| `Home` / `End` | First / Last slide |
+| `Space`, `Enter` | Next slide |
+| `Backspace` | Previous slide |
+| `Home` / `End` | Slide overview / Last slide |
 | `G` | Go to slide number |
-| `O` | Show slide overview |
-| `/` | Open search |
-| `F` | Toggle fullscreen |
+| `/`, `F` | Open search |
 | `L` | Toggle laser pointer |
-| `S` | Laser pointer settings |
+| `S` | Laser pointer settings, while the pointer is active |
 | `B` | Toggle bookmark on current slide |
 | `Shift+B` | Toggle bookmark panel |
 | `T` | Cycle theme |
-| `+` / `-` | Increase / Decrease slide text size |
 | `?` | Show keyboard shortcuts |
 | `Escape` | Close viewer / Close open modal |
 
@@ -119,6 +119,6 @@ The viewer operates in two modes depending on context:
 | **Used in** | Slides collection pages, `layout: presentation` pages | Docs/courses pages with an optional "Start Slideshow" button |
 | **Opens** | Automatically on page load | On button click |
 | **Close behavior** | Navigates back to the gallery/section | Hides the overlay |
-| **Fullscreen** | Manual (press `F`) | Auto-requested on open |
+| **Fullscreen** | Manual (toolbar button) | Auto-requested on open |
 
 Standalone mode reads `data-standalone="true"` and `data-exit-url` from the viewer container. These are set by the theme's presentation templates.

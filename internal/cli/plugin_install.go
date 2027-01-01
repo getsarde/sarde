@@ -15,7 +15,7 @@ var pluginInstallCmd = &cobra.Command{
 	Use:   "install <source>",
 	Short: "Install an external plugin from a zip, URL, or local path",
 	Long: `Install a plugin into plugins/<slug>/ from:
-  - A local zip file: sarde plugin install slideviewer.zip
+  - A local zip file: sarde plugin install grade-sync.zip
   - A GitHub repository: github.com/user/plugin-name
   - A direct zip/tar.gz URL
   - A local directory path

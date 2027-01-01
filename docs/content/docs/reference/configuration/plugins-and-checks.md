@@ -32,6 +32,7 @@ plugins:
     - llms_txt
     - katex
     - mermaid
+    - slideviewer
     - social_cards
 ```
 

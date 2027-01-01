@@ -70,6 +70,11 @@ plugins:
     description: "Render diagrams with Mermaid"
     group: rendering
     default_enabled: true
+  slideviewer:
+    label: "SlideViewer"
+    description: "Show pages with the presentation layout as slide decks"
+    group: rendering
+    default_enabled: true
   social_cards:
     label: "Social Cards"
     description: "Auto-generate Open Graph images"

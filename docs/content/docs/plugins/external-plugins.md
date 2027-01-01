@@ -175,7 +175,7 @@ plugins:
       always: true
 ```
 
-This is the same mechanism the [SlideViewer](/plugins/slideviewer) plugin (itself distributed as an external plugin) uses for its `always` option.
+Built-in plugins such as [SlideViewer](/plugins/slideviewer) have the same `always` option.
 
 ## What external plugins cannot do
 
