@@ -49,7 +49,7 @@ func TestBuild_SearchEnabled_DefaultShipsEverything(t *testing.T) {
 
 	for _, want := range []string{
 		`class="sarde-search-trigger"`,
-		`<lantern-modal id="sarde-search-modal"`,
+		`<lanterno-modal id="sarde-search-modal"`,
 		`/assets/js/static-search.js`,
 		`window.__SARDE__.pluginConfig.search=`,
 		`"recent":"Recent"`,
@@ -150,18 +150,18 @@ func TestBuild_SearchHighlighter_PluginConfigSignal(t *testing.T) {
 	}
 
 	runtime := readFixture(t, distDir, "assets/js/static-search.js")
-	for _, want := range []string{`"query-param": pluginConfig.search_highlighter`, `"/assets/vendor/lantern/"`, `"lantern-ui.js"`, `from "../vendor/lantern/lantern-ui-loader.js"`} {
+	for _, want := range []string{`"query-param": pluginConfig.search_highlighter`, `"/assets/vendor/lanterno/"`, `"lanterno-ui.js"`, `from "../vendor/lanterno/lanterno-ui-loader.js"`} {
 		if !strings.Contains(runtime, want) {
 			t.Errorf("static-search.js should contain %q", want)
 		}
 	}
-	for _, name := range []string{"lantern-search.js", "lantern-ui.js", "lantern-ui-loader.js"} {
-		if !fileExists(filepath.Join(distDir, "assets", "vendor", "lantern", name)) {
-			t.Errorf("expected assets/vendor/lantern/%s", name)
+	for _, name := range []string{"lanterno.js", "lanterno-ui.js", "lanterno-ui-loader.js"} {
+		if !fileExists(filepath.Join(distDir, "assets", "vendor", "lanterno", name)) {
+			t.Errorf("expected assets/vendor/lanterno/%s", name)
 		}
 	}
-	if !fileExists(filepath.Join(distDir, "assets", "vendor", "lantern", "stemmers", "en.js")) {
-		t.Error("expected assets/vendor/lantern/stemmers/en.js")
+	if !fileExists(filepath.Join(distDir, "assets", "vendor", "lanterno", "stemmers", "en.js")) {
+		t.Error("expected assets/vendor/lanterno/stemmers/en.js")
 	}
 
 	// Highlighter off: the slug must not be advertised.

@@ -239,8 +239,9 @@ images:
 
 search:
   enabled: true
-  provider: "lantern"
+  provider: "lanterno"
   shortcut: "Mod+K"
+  credit: true
 
 analytics:
   provider: ""

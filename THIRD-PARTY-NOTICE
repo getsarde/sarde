@@ -20,24 +20,24 @@ EMBEDDED ASSETS: SEARCH
 The search plugin embeds the following browser scripts and copies them into
 built sites (internal/plugin/search_assets).
 
-Component: lantern-search (lantern-search.js, lantern-ui.js and
-           lantern-ui-loader.js)
+Component: lanterno (lanterno.js, lanterno-ui.js and
+           lanterno-ui-loader.js)
            The search library: tokenizer, index, ranking and snippets, and
            its search modal, whose icons are from Lucide (listed above). The
            header of the first two files names the version and commit they
            were built from.
-Source:    https://github.com/frostybee/lantern
+Source:    https://github.com/frostybee/lanterno
 License:   MIT (same terms as the MIT section below)
 Copyright: Copyright (c) 2026 FrostyBee
 
 Component: MiniSearch 7.2.0
-           (the scoring in lantern-search.js follows its source, tag v7.2.0,
+           (the scoring in lanterno.js follows its source, tag v7.2.0,
            which the index started as a copy of)
 Source:    https://github.com/lucaong/minisearch
 License:   MIT (same terms as the MIT section below)
 Copyright: Copyright 2022 Luca Ongaro
 
-The stemmer modules (stemmers/*.js) are built by lantern-search too, from the
+The stemmer modules (stemmers/*.js) are built by lanterno too, from the
 three sources that follow. The header of each module names the sources of
 that language.
 

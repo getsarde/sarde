@@ -371,6 +371,7 @@ func mergeSearch(base, over *SearchSettings) {
 	if over.Shortcut.Set {
 		base.Shortcut = over.Shortcut
 	}
+	mergeBoolP(&base.Credit, over.Credit)
 }
 
 func mergeIcons(base, over *IconSettings) {
@@ -550,13 +551,13 @@ func codeThemeDeprecations(u *SiteConfig) []string {
 }
 
 // normalizeSearchProvider accepts "orama", the value search.provider had
-// while the search ran on Orama, as a deprecated name for "lantern", the
+// while the search ran on Orama, as a deprecated name for "lanterno", the
 // library that replaced it, and warns. Sites wrote the old value because the
 // default config and the documentation showed it.
 func normalizeSearchProvider(s *SearchSettings) {
 	if s.Provider == "orama" {
-		devlog.Warn("config", `search.provider "orama" is deprecated; use "lantern"`)
-		s.Provider = "lantern"
+		devlog.Warn("config", `search.provider "orama" is deprecated; use "lanterno"`)
+		s.Provider = "lanterno"
 	}
 }
 

@@ -11,7 +11,7 @@ import (
 
 // TestSearchShortcut_MatchesLoader compares what Sarde reads of
 // search.shortcut at build time with what the loader of the search modal
-// reads in the browser (search_assets/lantern-ui-loader.js): which texts are
+// reads in the browser (search_assets/lanterno-ui-loader.js): which texts are
 // shortcuts, and the keys shown for them on a Mac and on other computers.
 // It fails when a new copy of the library changes the rules.
 func TestSearchShortcut_MatchesLoader(t *testing.T) {
@@ -26,7 +26,7 @@ func TestSearchShortcut_MatchesLoader(t *testing.T) {
 	}
 	input, _ := json.Marshal(texts)
 	const script = `
-const { shortcutLabels } = await import("./search_assets/lantern-ui-loader.js");
+const { shortcutLabels } = await import("./search_assets/lanterno-ui-loader.js");
 const read = (text, mac) => { try { return shortcutLabels(text, mac); } catch { return null; } };
 console.log(JSON.stringify(JSON.parse(process.argv[1]).map((text) => ({ other: read(text, false), mac: read(text, true) }))));`
 	out, err := exec.Command(node, "--input-type=module", "-e", script, string(input)).Output()

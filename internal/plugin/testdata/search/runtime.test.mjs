@@ -3,8 +3,8 @@
 //
 //   node --test internal/plugin/testdata/search/runtime.test.mjs
 //
-// lantern-search.js and stemmers/ are copies of a build of lantern-search
-// (https://github.com/frostybee/lantern), which has the tests of the
+// lanterno.js and stemmers/ are copies of a build of lanterno
+// (https://github.com/frostybee/lanterno), which has the tests of the
 // tokenizer, the ranking and the snippets in every language. These tests
 // check only that the copies load, that they fit together, and that the
 // library searches the documents a Sarde build writes.
@@ -14,7 +14,7 @@ import { test } from "node:test";
 import vm from "node:vm";
 
 const assets = new URL("../../search_assets/", import.meta.url);
-const lantern = await import(new URL("lantern-search.js", assets));
+const lanterno = await import(new URL("lanterno.js", assets));
 const glue = readFileSync(new URL("static-search.js", assets), "utf8");
 const stemmerFiles = readdirSync(new URL("stemmers/", assets)).filter((name) => name.endsWith(".js"));
 const stemmerCodes = stemmerFiles.map((name) => name.slice(0, -3));
@@ -32,42 +32,42 @@ async function searchFor(lang, pages, options = {}) {
       documents.push({ id, url: id, title, content, kind: "heading", anchor: `h${n}`, section: page.section, version: page.version });
     });
   });
-  const base = lantern.stemmerModule(lang, stemmerCodes);
+  const base = lanterno.stemmerModule(lang, stemmerCodes);
   const mod = base ? await import(new URL(`stemmers/${base}.js`, assets)) : null;
-  return lantern.createSearch({ language: lang, stemmer: mod?.stemmer, stopwords: mod?.stopwords, documents, ...options });
+  return lanterno.createSearch({ language: lang, stemmer: mod?.stemmer, stopwords: mod?.stopwords, documents, ...options });
 }
 
 const titles = (found) => found.pages.map((p) => p.page.title);
 
-// The modal needs a browser, so it is not loaded here: lantern-search tests it
+// The modal needs a browser, so it is not loaded here: lanterno tests it
 // in one. These two tests check that the copied files fit together.
 test("the modal imports the library from the file next to it, which exports what it uses", () => {
-  const ui = readFileSync(new URL("lantern-ui.js", assets), "utf8");
+  const ui = readFileSync(new URL("lanterno-ui.js", assets), "utf8");
   const imports = [...ui.matchAll(/import\s*\{([^}]*)\}\s*from\s*"([^"]+)"/g)];
-  assert.ok(imports.length > 0, "lantern-ui.js imports the library");
+  assert.ok(imports.length > 0, "lanterno-ui.js imports the library");
   for (const [, names, from] of imports) {
-    assert.equal(from, "./lantern-search.js");
+    assert.equal(from, "./lanterno.js");
     for (const name of names.split(",").map((n) => n.trim().split(/\s+as\s+/)[0]).filter(Boolean)) {
-      assert.notEqual(lantern[name], undefined, `lantern-search.js exports ${name}`);
+      assert.notEqual(lanterno[name], undefined, `lanterno.js exports ${name}`);
     }
   }
-  assert.match(ui, /lantern-modal/, "it defines the element Search.html uses");
+  assert.match(ui, /lanterno-modal/, "it defines the element Search.html uses");
 });
 
 test("the loader exports what static-search.js calls, and sets only attributes the modal reads", async () => {
-  const loader = await import(new URL("lantern-ui-loader.js", assets));
+  const loader = await import(new URL("lanterno-ui-loader.js", assets));
   // The build writes static-search.js to assets/js/ and the loader to
-  // assets/vendor/lantern/ (writeSearchAssets), so the import is relative.
-  const imported = /^import \{([^}]*)\} from "\.\.\/vendor\/lantern\/lantern-ui-loader\.js";$/m.exec(glue);
+  // assets/vendor/lanterno/ (writeSearchAssets), so the import is relative.
+  const imported = /^import \{([^}]*)\} from "\.\.\/vendor\/lanterno\/lanterno-ui-loader\.js";$/m.exec(glue);
   assert.ok(imported, "static-search.js imports the loader from the folder the build writes");
   const names = imported[1].split(",").map((name) => name.trim());
   assert.deepEqual(names, ["bindSearch", "isMac"]);
   for (const name of names) assert.equal(typeof loader[name], "function", `the loader exports ${name}`);
-  assert.match(glue, /assets\/vendor\/lantern\//, "it loads the modal and the stemmers from the same folder");
-  const ui = readFileSync(new URL("lantern-ui.js", assets), "utf8");
-  for (const name of ["src", "stemmer", "filters", "strings", "options", "storage-key", "query-param"]) {
+  assert.match(glue, /assets\/vendor\/lanterno\//, "it loads the modal and the stemmers from the same folder");
+  const ui = readFileSync(new URL("lanterno-ui.js", assets), "utf8");
+  for (const name of ["src", "stemmer", "filters", "strings", "options", "storage-key", "query-param", "no-credit"]) {
     assert.ok(glue.includes(name), `static-search.js sets ${name}`);
-    assert.ok(ui.includes(name), `lantern-ui.js reads ${name}`);
+    assert.ok(ui.includes(name), `lanterno-ui.js reads ${name}`);
   }
 });
 
@@ -106,7 +106,7 @@ async function runGlue({ search, mac = false, modal = true }) {
   globalThis.window = { __SARDE__: { basePath: "/docs/", siteId: "site", pluginConfig: search ? { search } : {} } };
   const stub = "data:text/javascript,export const bindSearch = (o) => globalThis.__sardeGlue.bindSearch(o); export const isMac = () => globalThis.__sardeGlue.isMac();";
   // A different module each time: Node keeps a module by its URL.
-  const code = glue.replace('"../vendor/lantern/lantern-ui-loader.js"', JSON.stringify(stub)) + `\n// run ${++runs}`;
+  const code = glue.replace('"../vendor/lanterno/lanterno-ui-loader.js"', JSON.stringify(stub)) + `\n// run ${++runs}`;
   assert.notEqual(code.indexOf(stub), -1);
   try {
     await import("data:text/javascript," + encodeURIComponent(code));
@@ -125,7 +125,7 @@ test("static-search.js binds the search once, with the shortcut of the site", as
   assert.equal(list.bound[0].triggers, "[data-search-trigger]");
   assert.equal(typeof list.bound[0].load, "function");
   assert.equal(list.attributes.src, "/docs/search-index.en.json");
-  assert.equal(list.attributes.stemmer, "/docs/assets/vendor/lantern/stemmers/en.js");
+  assert.equal(list.attributes.stemmer, "/docs/assets/vendor/lanterno/stemmers/en.js");
   assert.deepEqual(list.classes, []);
 
   const none = await runGlue({ search: { shortcut: false }, mac: true });
@@ -141,7 +141,7 @@ test("static-search.js binds the search once, with the shortcut of the site", as
 });
 
 test("the loader reads the shortcuts that static-search.js gives it", async () => {
-  const loader = await import(new URL("lantern-ui-loader.js", assets));
+  const loader = await import(new URL("lanterno-ui-loader.js", assets));
   assert.deepEqual(loader.shortcutLabels("Mod+K", false), ["Ctrl", "K"]);
   assert.deepEqual(loader.shortcutLabels("Mod+K", true), ["⌘", "K"]);
   assert.throws(() => loader.shortcutLabels("Cmd+K", false), /is not a shortcut/);
@@ -159,11 +159,11 @@ test("every stemmer module loads and has a stemmer, a language and stop words", 
 });
 
 test("a stemmer module is named only for a language that has one", () => {
-  assert.equal(lantern.stemmerModule("en", stemmerCodes), "en");
-  assert.equal(lantern.stemmerModule("pt-BR", stemmerCodes), "pt");
-  assert.equal(lantern.stemmerModule("nb", stemmerCodes), "no");
-  assert.equal(lantern.stemmerModule("sk", stemmerCodes), "");
-  assert.equal(lantern.stemmerModule("tlh", stemmerCodes), "");
+  assert.equal(lanterno.stemmerModule("en", stemmerCodes), "en");
+  assert.equal(lanterno.stemmerModule("pt-BR", stemmerCodes), "pt");
+  assert.equal(lanterno.stemmerModule("nb", stemmerCodes), "no");
+  assert.equal(lanterno.stemmerModule("sk", stemmerCodes), "");
+  assert.equal(lanterno.stemmerModule("tlh", stemmerCodes), "");
 });
 
 test("a query gives one group per page, with the sections that match", async () => {
@@ -249,12 +249,12 @@ test("highlights and snippets are offsets into the text", async () => {
   assert.equal(spans.all, 3);
   assert.ok(spans.every((s) => s.mask > 0));
 
-  const windows = lantern.snippetWindows(spans, text.length, 120);
+  const windows = lanterno.snippetWindows(spans, text.length, 120);
   assert.equal(windows.length, 2);
   assert.match(text.slice(windows[0].start, windows[0].end), /result/);
   assert.match(text.slice(windows[1].start, windows[1].end), /type/);
 
-  assert.equal(lantern.spanWords(spans, 0, 100, 0).score, 1);
+  assert.equal(lanterno.spanWords(spans, 0, 100, 0).score, 1);
   assert.deepEqual(Array.from(search.highlight(text, "zebra")), []);
 });
 

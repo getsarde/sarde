@@ -14,10 +14,14 @@ Notable changes to Sarde, grouped by release. Bug fixes, new features, and break
 
 - **Slide decks work without installing a plugin:** SlideViewer, which shows pages with the `presentation` layout as slide decks, is built into Sarde and enabled by default. It was an external plugin before. A site that sets `plugins.enabled` must add `slideviewer` to the list, and the build warns when a site has decks and the plugin is missing. Delete a `plugins/slideviewer/` folder left from the external plugin: it is no longer used. See [SlideViewer](/plugins/slideviewer/).
 - **Slide decks follow right-to-left pages:** on a page in a right-to-left language, the deck's layout is mirrored and the left arrow key moves forward. `Space` and `Enter` also go to the next slide, and `Backspace` to the previous one.
+- **The search index of a large site can be prepared after the build:** `npx lanterno@0.7.0 prepare ./dist` splits the index into small files, and a search fetches only the ones it needs. On a test site of 1,730 pages, the first search downloads about 205 KB instead of 1.9 MB. The command needs Node.js. See [Search](/guides/search/#preparing-the-index-of-a-large-site).
 
 ### Changed
 
-- **The search modal has a new look:** the words searched for have the accent color in titles and a paler background in excerpts, the selected row has a tint of the accent color, and the rows are closer together, so more results fit. The number of results is on the section chips. A site that sets `--lantern-accent-bg` now changes the selected row with it, and `--lantern-mark-bg` no longer applies to titles.
+- **The search library has a new name:** Lantern is now Lanterno, and the names a site can use change with it. CSS variables of the search modal begin with `--lanterno-` instead of `--lantern-`. A site that sets `search.provider: "lantern"` must change it to `"lanterno"` or remove the line, because the build fails with the old value.
+- **Matching sections are drawn as a tree:** in the list of results and in the preview of full-search mode, lines connect a page with its matching sections.
+- **The footer of the search modal names Lanterno:** the name links to the library's site, in a new tab. The link does not send the address of the reader's page. Set `search.credit: false` in `sarde.yaml` to remove it.
+- **The search modal has a new look:** the words searched for have the accent color in titles and a paler background in excerpts, the selected row has a tint of the accent color, and the rows are closer together, so more results fit. The number of results is on the section chips. A site that sets `--lanterno-accent-bg` now changes the selected row with it, and `--lanterno-mark-bg` no longer applies to titles.
 - **Enter opens the first search result:** the modal selects the first result by itself. Before, nothing was selected until the first press of the down arrow.
 - **The first search on a large site does not freeze the page:** the search index is built in short steps, so a reader can type and scroll meanwhile. It is also ready sooner: on a test site of 1,730 pages, in about 0.75 seconds instead of 1. Results are unchanged.
 

@@ -15,7 +15,7 @@ const DefaultSearchShortcut = "Mod+K"
 // SearchShortcut is search.shortcut: the keys that open the search modal. In
 // sarde.yaml it is one shortcut ("Mod+K"), a list of them, or false for none.
 // The search library reads the shortcuts in the browser (bindSearch of
-// lantern-search). The grammar and the labels here follow its shortcut.ts,
+// lanterno). The grammar and the labels here follow its shortcut.ts,
 // and TestSearchShortcut_MatchesLoader of the plugin package compares the two.
 type SearchShortcut struct {
 	// Set says that a config file gave the key. Without it, the shortcut is

@@ -57,7 +57,7 @@ Defaults can be overridden through `sarde.yaml`, CLI flags, or environment varia
 - `sitemap`, `robots`, `rss`, `atom` for standard web outputs
 - `seo` for Open Graph and Twitter Card meta tags
 - `social_cards` for server-side OG image generation
-- `search` for offline full-text search (Lantern)
+- `search` for offline full-text search (Lanterno)
 - `link_validator` for internal/external broken link detection
 - `content_lint` for heading structure, image alt text, and frontmatter validation
 - `katex`, `mermaid` for math and diagram asset injection
@@ -326,7 +326,7 @@ The numbers come from [benchmarks/baseline.json](benchmarks/baseline.json), seed
 
 - **Core**: Go, Goldmark, Cobra, Chroma v2, esbuild (Go API), fsnotify, go:embed
 - **Generated sites**: Pure HTML/CSS with ~1KB inline JS, no framework runtime
-- **Search**: Lantern (offline, embedded in output)
+- **Search**: Lanterno (offline, embedded in output)
 - **Minification**: tdewolff/minify (HTML), esbuild (CSS/JS)
 
 ## Contributing

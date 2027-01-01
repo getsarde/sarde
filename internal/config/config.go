@@ -373,6 +373,8 @@ type SearchSettings struct {
 	Provider string `yaml:"provider"`
 	// Shortcut has the keys that open the search modal. See SearchShortcut.
 	Shortcut SearchShortcut `yaml:"shortcut"`
+	// Credit shows the name of the search library in the footer of the modal.
+	Credit *bool `yaml:"credit"`
 }
 
 // ---------------------------------------------------------------------------

@@ -45,8 +45,8 @@ func TestDefaults_ReturnsPopulatedConfig(t *testing.T) {
 	if !BoolVal(cfg.Search.Enabled, false) {
 		t.Error("Search.Enabled should be true")
 	}
-	if cfg.Search.Provider != "lantern" {
-		t.Errorf("Search.Provider = %q, want %q", cfg.Search.Provider, "lantern")
+	if cfg.Search.Provider != "lanterno" {
+		t.Errorf("Search.Provider = %q, want %q", cfg.Search.Provider, "lanterno")
 	}
 	if cfg.Content.Dir != "content" {
 		t.Errorf("Content.Dir = %q, want %q", cfg.Content.Dir, "content")
@@ -749,8 +749,8 @@ func TestResolve_WarnsDeprecatedCodeThemes(t *testing.T) {
 	}
 }
 
-// search.provider was "orama" until the search moved to Lantern. The old
-// value still builds, as "lantern", with one warning, from sarde.yaml and
+// search.provider was "orama" until the search moved to Lanterno. The old
+// value still builds, as "lanterno", with one warning, from sarde.yaml and
 // from the environment. The default does not warn.
 func TestResolve_SearchProviderOramaIsDeprecated(t *testing.T) {
 	var msgs []string
@@ -760,7 +760,7 @@ func TestResolve_SearchProviderOramaIsDeprecated(t *testing.T) {
 		}
 	})
 	defer restore()
-	const want = `search.provider "orama" is deprecated; use "lantern"`
+	const want = `search.provider "orama" is deprecated; use "lanterno"`
 
 	path := filepath.Join(t.TempDir(), "sarde.yaml")
 	if err := os.WriteFile(path, []byte("search:\n  provider: orama\n"), 0o644); err != nil {
@@ -770,8 +770,8 @@ func TestResolve_SearchProviderOramaIsDeprecated(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
-	if cfg.Search.Provider != "lantern" {
-		t.Errorf("Search.Provider = %q, want %q", cfg.Search.Provider, "lantern")
+	if cfg.Search.Provider != "lanterno" {
+		t.Errorf("Search.Provider = %q, want %q", cfg.Search.Provider, "lanterno")
 	}
 	if len(msgs) != 1 || msgs[0] != want {
 		t.Errorf("warnings = %q, want [%q]", msgs, want)
@@ -783,7 +783,7 @@ func TestResolve_SearchProviderOramaIsDeprecated(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve with the environment variable: %v", err)
 	}
-	if cfg.Search.Provider != "lantern" || len(msgs) != 1 {
+	if cfg.Search.Provider != "lanterno" || len(msgs) != 1 {
 		t.Errorf("from the environment: Search.Provider = %q, warnings = %q", cfg.Search.Provider, msgs)
 	}
 
@@ -792,8 +792,8 @@ func TestResolve_SearchProviderOramaIsDeprecated(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve without a file: %v", err)
 	}
-	if cfg.Search.Provider != "lantern" || len(msgs) != 0 {
-		t.Errorf("default: Search.Provider = %q, warnings = %q, want lantern and none", cfg.Search.Provider, msgs)
+	if cfg.Search.Provider != "lanterno" || len(msgs) != 0 {
+		t.Errorf("default: Search.Provider = %q, warnings = %q, want lanterno and none", cfg.Search.Provider, msgs)
 	}
 }
 

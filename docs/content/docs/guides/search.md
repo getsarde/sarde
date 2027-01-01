@@ -5,7 +5,7 @@ sidebar:
   order: 11
 ---
 
-Every Sarde site ships with full-text search that runs in the reader's browser. The build writes the index, and the [Lantern](https://github.com/frostybee/lantern) library queries it client-side, so search works on any host, including static file hosts with no server.
+Every Sarde site ships with full-text search that runs in the reader's browser. The build writes the index, and the [Lanterno](https://github.com/frostybee/lanterno) library queries it client-side, so search works on any host, including static file hosts with no server.
 
 ## How it works
 
@@ -61,7 +61,7 @@ The first result is selected as soon as the results are listed, so Enter opens i
 
 Press **Ctrl+Space** inside the search modal, on any system, to toggle full-search mode.
 
-→ The modal expands into a split pane with one row per matching page on the left and a preview of the selected page on the right. The preview lists the page's matching sections with the text around each match.
+→ The modal expands into a split pane with one row per matching page on the left and a preview of the selected page on the right. The preview shows the page's matching sections as a tree, with the text around each match.
 
 <!-- SCREENSHOT: search-full-mode - split-pane search with result list and content preview -->
 
@@ -150,6 +150,17 @@ Write each shortcut in quotes, because YAML gives some punctuation characters a 
 - **Mistakes:** a value that is not a shortcut, such as `"Cmd+K"`, stops the build with an error that names `search.shortcut`.
 - **Telescope:** the [Telescope](/plugins/telescope/) palette opens with Ctrl or Cmd and a key of its own, `/` by default. With both plugins on, a search shortcut with the same keys, such as `"Mod+/"`, opens Telescope and not search. The build warns about it.
 
+### Removing the library's name
+
+The footer of the search modal ends with the name of the search library, Lanterno, which links to its site in a new tab. To leave it out, set `search.credit` to `false`:
+
+```yaml title="sarde.yaml"
+search:
+  credit: false
+```
+
+→ The footer has the keyboard hints and the button for full-search mode only.
+
 ### Translating the search UI
 
 Every label in the search modal, including the runtime strings such as "Recent", "Type to start searching", the result count, and the full-search preview labels, resolves through the [UI strings](/guides/internationalization/#translation-strings) cascade under the `search.*` keys. Override any of them in your project `i18n/<lang>.yaml`:
@@ -161,7 +172,7 @@ search:
   results_count_other: "{count} résultats pour '{term}'"
 ```
 
-Keys ending in `_one` and `_other` are plural forms picked from the page language's plural rules; a language that has more forms can add `_zero`, `_two`, `_few` or `_many` keys for the two count strings. Keep the `{count}`, `{term}`, and `{min}` placeholders in translations. The full key list is in the [search plugin reference](/plugins/search/#ui-strings).
+Keys ending in `_one` and `_other` are plural forms picked from the page language's plural rules; a language that has more forms can add `_zero`, `_two`, `_few` or `_many` keys for the two count strings. Keep the `{count}`, `{term}`, `{min}`, and `{name}` placeholders in translations. The full key list is in the [search plugin reference](/plugins/search/#ui-strings).
 
 ### Index size and excluded URLs
 
@@ -263,29 +274,51 @@ plugins:
 
 An entry of another shape is left out, and the build warns about it.
 
+### Preparing the index of a large site
+
+By default, readers download the whole index the first time they open search. On a site with an index of several megabytes, prepare the index after the build, and a search fetches only the parts it needs.
+
+This step needs [Node.js](https://nodejs.org/). Run it after every `sarde build`:
+
+```bash
+sarde build
+npx lanterno@0.7.0 prepare ./dist
+```
+
+→ The command prints the number of pages and the files it wrote. Search lists the same results as before.
+
+On a test site of 1,730 pages, the first search downloads about 205 KB instead of 1.9 MB, and its first results take 0.5 seconds instead of 2.3 on a 10 Mbit/s connection.
+
+- **Use the version that Sarde ships:** the second line of `dist/assets/vendor/lanterno/lanterno.js` names it. With another version, search reads the whole index, and the browser console says so.
+- **Deploy the whole output folder:** the command adds files named `search-index.<lang>.*` next to the index.
+- **Small indexes stay as they are:** the command leaves an index under 2 MB alone. Set `--min-size=0` to prepare it too.
+- **Languages to leave out:** do not prepare a site in Chinese, Japanese, Thai, Lao, Khmer, or Burmese. Browsers divide their text into words in different ways, so a search could miss pages.
+
+The [guide to large sites](https://frostybee.github.io/lanterno/docs/guides/large-sites/) of Lanterno has the other options.
+
 ## Styling the search modal
 
 The modal takes its colors from the [theme tokens](/reference/theme-tokens/), so a preset or a token override changes it with the rest of the site. The modal is a web component that draws in its own shadow root, and CSS rules for the elements inside it have no effect. To change the modal alone, set its variables on `.sarde-search-modal` in a [custom stylesheet](/guides/themes-and-styling/):
 
 ```css title="assets/css/custom.css"
 .sarde-search-modal {
-  --lantern-radius: 0;
-  --lantern-width: 42rem;
-  --lantern-mark-bg: #ffe08a;
+  --lanterno-radius: 0;
+  --lanterno-width: 42rem;
+  --lanterno-mark-bg: #ffe08a;
 }
 ```
 
 | Variable | Sets |
 |----------|------|
-| `--lantern-font`, `--lantern-font-size` | The typeface, and the size that every other size follows |
-| `--lantern-bg`, `--lantern-text`, `--lantern-text-muted`, `--lantern-border` | The panel and its text |
-| `--lantern-surface` | A row or a button under the pointer, and the keys in the footer |
-| `--lantern-accent`, `--lantern-accent-bg` | The highlighted words in titles, the selected row, the chosen section chip and the **Show N more sections** row |
-| `--lantern-mark-bg`, `--lantern-mark-text` | The highlighted words in excerpts |
-| `--lantern-backdrop`, `--lantern-panel-border`, `--lantern-shadow`, `--lantern-radius` | The layer over the page, and the edge of the panel |
-| `--lantern-width`, `--lantern-width-full` | The width of the modal, and its width in full-search mode |
-| `--lantern-results-height` | The maximum height of the results list |
-| `--lantern-focus-ring` | The line under the search field, and the outline of other focused controls |
+| `--lanterno-font`, `--lanterno-font-size` | The typeface, and the size that every other size follows |
+| `--lanterno-bg`, `--lanterno-text`, `--lanterno-text-muted`, `--lanterno-border` | The panel and its text |
+| `--lanterno-surface` | A row or a button under the pointer, and the keys in the footer |
+| `--lanterno-accent`, `--lanterno-accent-bg` | The highlighted words in titles, the selected row, the chosen section chip and the **Show N more sections** row |
+| `--lanterno-mark-bg`, `--lanterno-mark-text` | The highlighted words in excerpts |
+| `--lanterno-backdrop`, `--lanterno-panel-border`, `--lanterno-shadow`, `--lanterno-radius` | The layer over the page, and the edge of the panel |
+| `--lanterno-width`, `--lanterno-width-full` | The width of the modal, and its width in full-search mode |
+| `--lanterno-results-height` | The maximum height of the results list |
+| `--lanterno-focus-ring` | The line under the search field, and the outline of other focused controls |
 
 The colors have separate values in dark mode. To change one there, set it under `:root[data-theme="dark"] .sarde-search-modal`.
 
@@ -293,24 +326,24 @@ The search button in the header is not part of the modal. Style it with the `.sa
 
 ## Comparison with Pagefind
 
-[Pagefind](https://pagefind.app/) is another search library for static sites. In a test on the same 1,730 pages of MDN Web Docs, the Lantern build that Sarde ships put the expected page first more often and found more misspelled titles. Pagefind downloaded far less and showed its first results sooner.
+[Pagefind](https://pagefind.app/) is another search library for static sites. In a test on the same 1,730 pages of MDN Web Docs, the Lanterno build that Sarde ships put the expected page first more often and found more misspelled titles. By default, Pagefind downloaded far less and showed its first results sooner. With a [prepared index](#preparing-the-index-of-a-large-site), the two are close.
 
-| Measure | Lantern | Pagefind 1.6.0 |
-|---------|---------|----------------|
-| Expected page listed first | 43 of 65 queries | 31 of 65 queries |
-| Expected page in the first five | 57 of 65 queries | 51 of 65 queries |
-| Title with a typo in one word, page in the first five | 99% | 22% to 24% |
-| Title typed correctly, page in the first five | 100% | 98% |
-| Downloaded for the first search | 1.9 MB | 159 KB |
-| Time to the first results | 2.5 s | 0.5 s |
-| Downloaded for the second search | Nothing | 55 KB |
+| Measure | Lanterno | Lanterno, prepared index | Pagefind 1.6.0 |
+|---------|----------|--------------------------|----------------|
+| Expected page listed first | 43 of 65 queries | The same | 31 of 65 queries |
+| Expected page in the first five | 57 of 65 queries | The same | 51 of 65 queries |
+| Title with a typo in one word, page in the first five | 99% | The same | 22% to 24% |
+| Title typed correctly, page in the first five | 100% | The same | 98% |
+| Downloaded for the first search | 1.9 MB | 205 KB | 159 KB |
+| Time to the first results | 2.3 s | 0.5 s | 0.5 s |
+| Downloaded for the second search | Nothing | 63 KB | 55 KB |
 
-The difference in download size comes from the design. Lantern loads the index of the whole site once and then searches without the network. Pagefind splits its index into small files and loads the ones a query needs. The gap grows with the number of pages, so on a large site read by phone or on a slow connection, [reduce the index size](#index-size-and-excluded-urls).
+The difference in download size comes from the design. Lanterno loads the index of the whole site once and then searches without the network. Pagefind splits its index into small files and loads the ones a query needs. The gap grows with the number of pages, so on a large site, [prepare the index](#preparing-the-index-of-a-large-site) or [reduce its size](#index-size-and-excluded-urls).
 
 The test ran in December 2026, under these conditions:
 
 - **Settings:** both libraries ran in Chromium with their default settings, on the main content of each page.
-- **Queries:** the expected pages were chosen by Lantern's developers before the test. None of the 65 queries was used to tune Lantern's ranking. With a set this small, a difference of a few queries can be chance.
+- **Queries:** the expected pages were chosen by Lanterno's developers before the test. None of the 65 queries was used to tune Lanterno's ranking. With a set this small, a difference of a few queries can be chance.
 - **Typos:** two sets of 300 page titles, each title with one typo made by a script. Pagefind's documentation describes no typo correction.
 - **Download and time:** the median of five first visits on a simulated connection of 10 Mbit/s, with 40 ms of delay for each request. The files of the search window are not counted for either library.
 

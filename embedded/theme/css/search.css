@@ -1,32 +1,32 @@
 @layer sarde.components {
 	/* Sarde Default Theme — Search */
 
-	/* The search modal is a component of the Lantern library. It draws in a
+	/* The search modal is a component of the Lanterno library. It draws in a
 	   shadow root, which these rules do not reach: it takes its look from the
-	   --lantern- variables, set here from the theme's tokens. */
+	   --lanterno- variables, set here from the theme's tokens. */
 	.sarde-search-modal {
-	  --lantern-bg: var(--sd-bg);
-	  --lantern-text: var(--sd-text);
-	  --lantern-text-muted: var(--sd-text-muted);
-	  --lantern-border: var(--sd-border);
-	  --lantern-surface: var(--sd-bg-surface);
-	  --lantern-accent: var(--sd-text-accent);
-	  --lantern-accent-bg: var(--sd-bg-accent-subtle);
-	  --lantern-focus-ring: var(--sd-focus-ring, var(--sd-blue));
-	  --lantern-mark-bg: oklch(0.97 0.07 99);
-	  --lantern-mark-text: currentColor;
-	  --lantern-backdrop: rgba(255,255,255,0.85);
-	  --lantern-panel-border: transparent;
-	  --lantern-shadow: 0 20px 60px rgba(0,0,0,0.2);
+	  --lanterno-bg: var(--sd-bg);
+	  --lanterno-text: var(--sd-text);
+	  --lanterno-text-muted: var(--sd-text-muted);
+	  --lanterno-border: var(--sd-border);
+	  --lanterno-surface: var(--sd-bg-surface);
+	  --lanterno-accent: var(--sd-text-accent);
+	  --lanterno-accent-bg: var(--sd-bg-accent-subtle);
+	  --lanterno-focus-ring: var(--sd-focus-ring, var(--sd-blue));
+	  --lanterno-mark-bg: oklch(0.97 0.07 99);
+	  --lanterno-mark-text: currentColor;
+	  --lanterno-backdrop: rgba(255,255,255,0.85);
+	  --lanterno-panel-border: transparent;
+	  --lanterno-shadow: 0 20px 60px rgba(0,0,0,0.2);
 	}
 	:root[data-theme="dark"] .sarde-search-modal {
-	  --lantern-bg: var(--sd-bg-surface, #1e1e2e);
-	  --lantern-surface: var(--sd-hover);
-	  --lantern-mark-bg: oklch(0.39 0.07 67);
-	  --lantern-mark-text: oklch(0.97 0.07 102);
-	  --lantern-backdrop: rgba(0,0,0,0.5);
-	  --lantern-panel-border: var(--sd-border);
-	  --lantern-shadow: 0 20px 60px rgba(0,0,0,0.6);
+	  --lanterno-bg: var(--sd-bg-surface, #1e1e2e);
+	  --lanterno-surface: var(--sd-hover);
+	  --lanterno-mark-bg: oklch(0.39 0.07 67);
+	  --lanterno-mark-text: oklch(0.97 0.07 102);
+	  --lanterno-backdrop: rgba(0,0,0,0.5);
+	  --lanterno-panel-border: var(--sd-border);
+	  --lanterno-shadow: 0 20px 60px rgba(0,0,0,0.6);
 	}
 
 	/* Search trigger button */

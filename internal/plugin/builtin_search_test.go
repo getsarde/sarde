@@ -486,10 +486,10 @@ func TestSearch_BuildDoneWritesVendorAssets(t *testing.T) {
 	}
 
 	for _, rel := range []string{
-		"assets/vendor/lantern/lantern-search.js",
-		"assets/vendor/lantern/lantern-ui.js",
-		"assets/vendor/lantern/lantern-ui-loader.js",
-		"assets/vendor/lantern/stemmers/en.js",
+		"assets/vendor/lanterno/lanterno.js",
+		"assets/vendor/lanterno/lanterno-ui.js",
+		"assets/vendor/lanterno/lanterno-ui-loader.js",
+		"assets/vendor/lanterno/stemmers/en.js",
 		"assets/js/static-search.js",
 		"search-index.en.json",
 	} {
@@ -546,12 +546,12 @@ func TestSearch_StemmersCopiedPerLanguageLane(t *testing.T) {
 	// Lanes en, pt-BR, nb, uk and ca have vendored stemmers (en.js, pt.js via
 	// base subtag, no.js for Bokmal, uk.js, ca.js); tlh has none and must not fail
 	// the build.
-	for _, rel := range []string{"assets/vendor/lantern/stemmers/en.js", "assets/vendor/lantern/stemmers/pt.js", "assets/vendor/lantern/stemmers/no.js", "assets/vendor/lantern/stemmers/uk.js", "assets/vendor/lantern/stemmers/ca.js"} {
+	for _, rel := range []string{"assets/vendor/lanterno/stemmers/en.js", "assets/vendor/lanterno/stemmers/pt.js", "assets/vendor/lanterno/stemmers/no.js", "assets/vendor/lanterno/stemmers/uk.js", "assets/vendor/lanterno/stemmers/ca.js"} {
 		if _, err := readTestFile(outDir, rel); err != nil {
 			t.Errorf("missing %s: %v", rel, err)
 		}
 	}
-	for _, rel := range []string{"assets/vendor/lantern/stemmers/fr.js", "assets/vendor/lantern/stemmers/tlh.js", "assets/vendor/lantern/stemmers/nb.js"} {
+	for _, rel := range []string{"assets/vendor/lanterno/stemmers/fr.js", "assets/vendor/lanterno/stemmers/tlh.js", "assets/vendor/lanterno/stemmers/nb.js"} {
 		if _, err := readTestFile(outDir, rel); err == nil {
 			t.Errorf("%s must not be copied (language not in any lane)", rel)
 		}
@@ -680,7 +680,7 @@ func TestSearch_SkipsVendorAssetsOnIncremental(t *testing.T) {
 	if _, err := readTestFile(outDir, "search-index.en.json"); err != nil {
 		t.Errorf("index must still be written on incremental: %v", err)
 	}
-	if _, err := readTestFile(outDir, "assets/vendor/lantern/lantern-search.js"); err == nil {
+	if _, err := readTestFile(outDir, "assets/vendor/lanterno/lanterno.js"); err == nil {
 		t.Error("vendor assets must not be rewritten on incremental rebuilds")
 	}
 }

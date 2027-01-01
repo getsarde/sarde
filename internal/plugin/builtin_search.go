@@ -27,12 +27,12 @@ var searchRuntimeScripts = []string{
 }
 
 // searchVendorPrefix is where a built site gets the search library
-// (lantern-search.js), its search modal (lantern-ui.js, and the loader a page
-// loads first, lantern-ui-loader.js) and the stemmer modules
+// (lanterno.js), its search modal (lanterno-ui.js, and the loader a page
+// loads first, lanterno-ui-loader.js) and the stemmer modules
 // (stemmers/<base>.js). static-search.js imports from there. These files of
-// search_assets are copies of a lantern-search build: its `pnpm vendor`
+// search_assets are copies of a lanterno build: its `pnpm vendor`
 // script writes them.
-const searchVendorPrefix = "assets/vendor/lantern/"
+const searchVendorPrefix = "assets/vendor/lanterno/"
 
 // searchStringKeys lists the i18n keys (minus the "search." prefix) resolved
 // into pluginConfig.search.strings for the search modal, which names them in
@@ -44,6 +44,7 @@ var searchStringKeys = []string{
 	"recent", "clear", "type_to_search", "min_length", "filter_all",
 	"try_all_sections", "results_count_one", "results_count_other",
 	"full_search", "switch_full_search", "simple_search", "switch_simple_search",
+	"search_by",
 	"fuzzy_match", "corrected_to", "preview", "open_page", "matches_in_page_one",
 	"matches_in_page_other", "matching_sections", "no_preview",
 	"more_sections_one", "more_sections_other", "loading",
@@ -128,6 +129,11 @@ func newSearchPlugin(cfg map[string]any) *Plugin {
 		if ctx.Site != nil {
 			if site, ok := ctx.Site.Config.(*config.SiteConfig); ok && site != nil {
 				search["shortcut"] = site.Search.Shortcut.Browser()
+				// "credit" is sent only to turn the name in the footer off
+				// (search.credit): the modal shows it by default.
+				if !config.BoolVal(site.Search.Credit, true) {
+					search["credit"] = false
+				}
 			}
 		}
 		jsonBytes, _ := json.Marshal(search)
@@ -547,7 +553,7 @@ func writeSearchAssets(ctx *BuildDoneContext, byLang map[string][]searchDocument
 		}
 		rel := strings.TrimPrefix(path, "search_assets/")
 		var dest string
-		if strings.HasPrefix(rel, "lantern-") {
+		if strings.HasPrefix(rel, "lanterno") {
 			dest = searchVendorPrefix + rel
 		} else {
 			dest = "assets/js/" + rel

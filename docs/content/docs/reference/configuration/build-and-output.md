@@ -63,8 +63,9 @@ Outside a git repository, in a repository with no commits, or when git is not in
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `enabled` | bool | `true` | Enable site search. `false` removes the header button, the modal, the runtime script and the index. |
-| `provider` | string | `"lantern"` | Search engine provider. Only `lantern` is accepted. `orama` is deprecated: it builds as `lantern` with a warning. |
+| `provider` | string | `"lanterno"` | Search engine provider. Only `lanterno` is accepted. `orama` is deprecated: it builds as `lanterno` with a warning. |
 | `shortcut` | string, list or `false` | `"Mod+K"` | The keys that open search: one shortcut such as `"Mod+K"` or `"/"`, a list of shortcuts, or `false` for none. `Mod` is Cmd on macOS and Ctrl on other systems. See [Changing the shortcut](/guides/search/#changing-the-shortcut). |
+| `credit` | bool | `true` | Shows the name of the search library, Lanterno, in the footer of the search modal. |
 
 ## `analytics`
 

@@ -6,7 +6,7 @@ import (
 )
 
 // TestSearchRuntime runs the Node tests of the search files in search_assets
-// (testdata/search): that the copies of the lantern-search library and its
+// (testdata/search): that the copies of the lanterno library and its
 // stemmer modules load, and that they answer the calls static-search.js
 // makes. The library's own repository has the tests of its behavior in each
 // language.

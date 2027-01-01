@@ -78,8 +78,8 @@ search:
   kbd_close: "to close"
   full_search: "Full Search"
   switch_full_search: "Switch to Full Search"
-  # The search plugin sends every string of this group to the search modal. {count}, {term}
-  # and {min} are substituted client-side; keep them verbatim in translations.
+  # The search plugin sends every string of this group to the search modal. {count}, {term},
+  # {min} and {name} are substituted client-side; keep them verbatim in translations.
   recent: "Recent"
   clear: "Clear"
   type_to_search: "Type to start searching"
@@ -91,6 +91,8 @@ search:
   corrected_to: "Showing results for '{term}'"
   simple_search: "Simple Search"
   switch_simple_search: "Switch to Simple Search"
+  # {name} is the name of the search library, Lanterno.
+  search_by: "Search by {name}"
   fuzzy_match: "Fuzzy match"
   preview: "Preview"
   open_page: "Open page"

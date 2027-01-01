@@ -5,11 +5,11 @@ sidebar:
   order: 39
 ---
 
-Builds a JSON search index at build time and ships the Lantern client-side search library. Every page gets the search script injected, and the search UI is available via ::kbd[Ctrl+K] (or ::kbd[Cmd+K] on macOS), or the keys that [`search.shortcut`](/guides/search/#changing-the-shortcut) sets. Enabled by default.
+Builds a JSON search index at build time and ships the Lanterno client-side search library. Every page gets the search script injected, and the search UI is available via ::kbd[Ctrl+K] (or ::kbd[Cmd+K] on macOS), or the keys that [`search.shortcut`](/guides/search/#changing-the-shortcut) sets. Enabled by default.
 
 ## How it works
 
-During the build, the plugin extracts searchable content from every non-draft page and writes a JSON index file per language. At runtime, the [Lantern](https://github.com/frostybee/lantern) library loads the index and handles queries entirely client-side, with no server required.
+During the build, the plugin extracts searchable content from every non-draft page and writes a JSON index file per language. At runtime, the [Lanterno](https://github.com/frostybee/lanterno) library loads the index and handles queries entirely client-side, with no server required.
 
 ## Search index structure
 
@@ -40,10 +40,10 @@ Each heading on the page generates an additional document with the heading text 
 |------|-------------|
 | `search-index.en.json` | Search index for English (or the default language) |
 | `search-index.fr.json` | Search index for French (one file per language) |
-| `assets/vendor/lantern/lantern-search.js` | Lantern search library (ES module) |
-| `assets/vendor/lantern/stemmers/<lang>.js` | Word-form rules, one file for each language of the site that has them |
-| `assets/vendor/lantern/lantern-ui.js` | Search modal, a web component |
-| `assets/vendor/lantern/lantern-ui-loader.js` | Binds the search button and the shortcut, and loads the modal on first use |
+| `assets/vendor/lanterno/lanterno.js` | Lanterno search library (ES module) |
+| `assets/vendor/lanterno/stemmers/<lang>.js` | Word-form rules, one file for each language of the site that has them |
+| `assets/vendor/lanterno/lanterno-ui.js` | Search modal, a web component |
+| `assets/vendor/lanterno/lanterno-ui-loader.js` | Binds the search button and the shortcut, and loads the modal on first use |
 | `assets/js/static-search.js` | Gives the modal the settings of the site |
 
 A page loads the last two files, about 2 KB together when compressed. The browser requests the modal, the library, the index and the word-form rules when the reader first reaches for search.
@@ -82,13 +82,13 @@ The global `search` config section controls whether search is enabled site-wide:
 ```yaml
 search:
   enabled: true
-  provider: "lantern"
+  provider: "lanterno"
 ```
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `search.enabled` | Boolean | `true` | Enable or disable search site-wide. `false` unregisters the plugin: no index, no runtime script, no header button, no modal. |
-| `search.provider` | String | `"lantern"` | Search provider. Only `"lantern"` is accepted; any other value fails validation. `"orama"`, the value before Sarde moved to Lantern, is deprecated: the site builds on Lantern with a warning. |
+| `search.provider` | String | `"lanterno"` | Search provider. Only `"lanterno"` is accepted; any other value fails validation. `"orama"`, the value before Sarde moved to Lanterno, is deprecated: the site builds on Lanterno with a warning. |
 
 To hide the header button only, set `header.search: false`. The index, the runtime and the modal are still built, so a custom `[data-search-trigger]` element can open search.
 
@@ -120,6 +120,7 @@ The modal's labels resolve through the `search.*` i18n keys, except its name and
 | `search.switch_full_search` | Switch to Full Search | Mode toggle tooltip |
 | `search.simple_search` | Simple Search | Mode toggle label in full mode |
 | `search.switch_simple_search` | Switch to Simple Search | Mode toggle tooltip in full mode |
+| `search.search_by` | Search by {name} | Link to Lanterno in the footer. `{name}` is the name of the library. Without full-search mode, only the name shows |
 | `search.fuzzy_match` | Fuzzy match | Tooltip on the `~` badge |
 | `search.corrected_to` | Showing results for '{term}' | Under the results header, when a misspelled query was corrected |
 | `search.preview` | Preview | Preview pane header |
@@ -177,5 +178,5 @@ When the [`search_highlighter`](/plugins/search-highlighter/) client plugin is e
 - Taxonomy pages are excluded from the index: the tag index (`/tags/`), each tag's page (`/tags/python/`), and its numbered pages (`/tags/python/page/2/`) only list other pages.
 - Duplicate URLs (permalink collisions) are deduplicated: only the first page encountered keeps its entry.
 - Heading documents within a page are also deduplicated by their anchor URL.
-- The Lantern library, the stemmer files and the search modal script are only copied on full builds. Incremental rebuilds skip the asset copy since the files are identical.
+- The Lanterno library, the stemmer files and the search modal script are only copied on full builds. Incremental rebuilds skip the asset copy since the files are identical.
 - Pages excluded via `exclude` patterns are matched against their permalink using glob semantics.

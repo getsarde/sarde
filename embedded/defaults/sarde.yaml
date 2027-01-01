@@ -101,10 +101,12 @@ images:
 
 search:
   enabled: true
-  provider: "lantern"
+  provider: "lanterno"
   # The keys that open search: one shortcut, a list such as ["Mod+K", "/"], or
   # false for none. Mod is Command on a Mac and Ctrl on other computers.
   shortcut: "Mod+K"
+  # The name of the search library, Lanterno, in the footer of the search modal.
+  credit: true
 
 icons:
   # Icon set used for bare (prefixless) names. Bundled set: lucide.
