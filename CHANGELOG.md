@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-31
+
 ### Added
 
 - **Slide decks work without installing a plugin:** SlideViewer, which shows pages with the `presentation` layout as slide decks, is built into Sarde and enabled by default. It was an external plugin before. A site that sets `plugins.enabled` must add `slideviewer` to the list, and the build warns when a site has decks and the plugin is missing. Delete a `plugins/slideviewer/` folder left from the external plugin: it is no longer used. See [SlideViewer](/plugins/slideviewer/).
@@ -513,7 +515,8 @@ The first stable release. Everything below has accumulated since the 0.1.x previ
 - WebSocket hub uses ping/pong keepalive (30-second interval) to detect stale connections.
 - Unchanged headings are reused during incremental rebuilds, and link validation is scoped to changed pages only.
 
-[Unreleased]: https://github.com/getsarde/sarde/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/getsarde/sarde/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/getsarde/sarde/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/getsarde/sarde/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/getsarde/sarde/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/getsarde/sarde/compare/v1.9.0...v1.10.0

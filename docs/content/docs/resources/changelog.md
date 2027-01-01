@@ -10,6 +10,8 @@ Notable changes to Sarde, grouped by release. Bug fixes, new features, and break
 
 ## Unreleased
 
+## 1.13.0 - 2026-12-31
+
 ### Added
 
 - **Slide decks work without installing a plugin:** SlideViewer, which shows pages with the `presentation` layout as slide decks, is built into Sarde and enabled by default. It was an external plugin before. A site that sets `plugins.enabled` must add `slideviewer` to the list, and the build warns when a site has decks and the plugin is missing. Delete a `plugins/slideviewer/` folder left from the external plugin: it is no longer used. See [SlideViewer](/plugins/slideviewer/).
