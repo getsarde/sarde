@@ -21,11 +21,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The search modal has a new look:** the words searched for have the accent color in titles and a paler background in excerpts, the selected row has a tint of the accent color, and the rows are closer together, so more results fit. The number of results is on the section chips. A site that sets `--lanterno-accent-bg` now changes the selected row with it, and `--lanterno-mark-bg` no longer applies to titles.
 - **Enter opens the first search result:** the modal selects the first result by itself. Before, nothing was selected until the first press of the down arrow.
 - **The first search on a large site does not freeze the page:** the search index is built in short steps, so a reader can type and scroll meanwhile. It is also ready sooner: on a test site of 1,730 pages, in about 0.75 seconds instead of 1. Results are unchanged.
+- **Code blocks have a quieter look, with Kazari v1.4.0:** a block without a title has no title bar, and only the copy button is always visible. The other buttons appear on hover or keyboard focus, and always on touch devices. Title bars are shorter, unfocused lines are dimmed less, and the button of a collapsed block says how many lines are hidden. To restore the previous title bars and buttons, set `titleBar: always` and `toolbarButtons: always` in `kazari.config.yaml`. See [Code Blocks](/guides/code-blocks/#configuration).
+- **`frame=none` on a code block hides only the frame:** the language badge, the title and the buttons stay. Use `frame=none copyOnly` to keep only the copy button.
+- **Line numbers of a code block use Kazari's own colors:** they are now readable with every bundled theme, so Sarde no longer sets `--kz-ln-fg`. Check custom CSS for code blocks: several `--kz-*` variables, such as `--kz-terminal-bg` and `--kz-label-fg`, no longer have a default value.
+- **New sites turn file icons off in code blocks:** `sarde new site` wrote `fileIcons: true`, which left an empty gap before each title. In an existing site without a stylesheet for `.kz-file-icon`, set `fileIcons: false` in `kazari.config.yaml`.
 
 ### Fixed
 
 - **Search excerpts begin and end with whole words:** a result could show "...xplains what a search finds".
 - **The results list keeps its place while you scroll:** in full-search mode it could jump back to the selected row when more pages were added.
+- **Long code lines can be scrolled with the keyboard:** a code block wider than the page can be reached with Tab and scrolled with the arrow keys.
+- **Line numbers in code blocks that start with a file name comment:** `{4}`, `focus=` and `collapse=` count the lines as written, including a comment such as `// main.go` that becomes the title. They were off by one. If you adjusted numbers to work around it, change them back.
+- **Code copied from files with Windows line endings:** it no longer has a blank line after every line.
 
 ## [1.12.0] - 2026-12-28
 

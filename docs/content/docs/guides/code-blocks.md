@@ -66,9 +66,9 @@ Frames control the visual chrome around a code block.
 | Frame | Description |
 |---|---|
 | `auto` (default) | Uses `terminal` for shell languages and `code` for everything else. |
-| `code` | Standard code block with language badge. |
+| `code` | Standard code block with a language badge, and a title bar when the block has a title. |
 | `terminal` | Terminal-style frame for shell commands. |
-| `none` | Code content without surrounding chrome. |
+| `none` | No title bar, border, or shadow. The language badge, title, and buttons stay. |
 
 Override the frame when needed.
 
@@ -77,6 +77,16 @@ Override the frame when needed.
 sarde build
 ```
 ````
+
+Add `copyOnly` to leave out the language badge and every button except copy. Use it with `frame=none` for a plain block:
+
+````markdown
+```sh frame=none copyOnly
+sarde build
+```
+````
+
+→ The command appears without a frame, with a copy button in the corner.
 
 ## Line numbers and highlights
 
@@ -210,6 +220,8 @@ The opening fence accepts these options:
 |---|---|---|
 | Language | <code>```go</code> | Selects syntax highlighting. |
 | Title | `title="main.go"` | Adds a title bar. |
+| Title bar | `titleBar=never` | Shows or hides the bar on one block: `auto`, `always`, or `never`. |
+| Copy button only | `copyOnly` | Leaves out the language badge and the other buttons. |
 | Line numbers | `showLineNumbers` | Shows a gutter with line numbers. |
 | Start number | `startLineNumber=10` | Starts line numbering at a custom value. |
 | Highlight lines | `{3,5-7}` | Highlights individual lines or ranges. |
@@ -243,6 +255,15 @@ defaults:
 ```
 
 Without a `themes` entry, code blocks use `github-light` and `github-dark`.
+
+The copy button is always visible. The other buttons appear when a reader hovers over the block or moves the keyboard focus into it, and are always visible on touch devices. These options change which controls a block shows:
+
+| Key | Default | Description |
+|---|---|---|
+| `titleBar` | `auto` | `auto` draws the title bar on blocks with a title and on terminal frames. `always` draws it on every framed block, and `never` on none. |
+| `toolbarButtons` | `hover` | `always` keeps every button visible. |
+| `lineNumbersButton` | `false` | `true` adds a button that hides and shows the line numbers. |
+| `fileIcons` | `false` | `true` adds an empty `.kz-file-icon` element before each title, for a site stylesheet that draws icons in it. |
 
 The `sarde.yaml` settings:
 

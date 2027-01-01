@@ -262,7 +262,7 @@ wrapButton: true
 themeToggleButton: false
 languageBadge: true
 languageIconMode: none
-fileIcons: true
+fileIcons: false
 
 # --- Block Defaults ---
 lineNumbers: false
