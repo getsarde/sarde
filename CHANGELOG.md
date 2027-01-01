@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **The search library has a new name:** Lantern is now Lanterno, and the names a site can use change with it. CSS variables of the search modal begin with `--lanterno-` instead of `--lantern-`. A site that sets `search.provider: "lantern"` must change it to `"lanterno"` or remove the line, because the build fails with the old value.
+- **The search library has a new name:** Lantern is now Lanterno, and the names a site can use change with it. CSS variables of the search modal begin with `--lanterno-` instead of `--lantern-`. `search.provider: "lantern"` still works, with a build warning: change it to `"lanterno"` or remove the line.
 - **Matching sections are drawn as a tree:** in the list of results and in the preview of full-search mode, lines connect a page with its matching sections.
 - **The footer of the search modal names Lanterno:** the name links to the library's site, in a new tab. The link does not send the address of the reader's page. Set `search.credit: false` in `sarde.yaml` to remove it.
 - **The search modal has a new look:** the words searched for have the accent color in titles and a paler background in excerpts, the selected row has a tint of the accent color, and the rows are closer together, so more results fit. The number of results is on the section chips. A site that sets `--lanterno-accent-bg` now changes the selected row with it, and `--lanterno-mark-bg` no longer applies to titles.

@@ -550,13 +550,13 @@ func codeThemeDeprecations(u *SiteConfig) []string {
 	return msgs
 }
 
-// normalizeSearchProvider accepts "orama", the value search.provider had
-// while the search ran on Orama, as a deprecated name for "lanterno", the
-// library that replaced it, and warns. Sites wrote the old value because the
-// default config and the documentation showed it.
+// normalizeSearchProvider accepts the former values of search.provider as
+// deprecated names for "lanterno", and warns: "orama", from when the search
+// ran on Orama, and "lantern", the name Lanterno had before. Sites wrote the
+// old values because the default config and the documentation showed them.
 func normalizeSearchProvider(s *SearchSettings) {
-	if s.Provider == "orama" {
-		devlog.Warn("config", `search.provider "orama" is deprecated; use "lanterno"`)
+	if s.Provider == "orama" || s.Provider == "lantern" {
+		devlog.Warn("config", `search.provider %q is deprecated; use "lanterno"`, s.Provider)
 		s.Provider = "lanterno"
 	}
 }

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -752,7 +753,7 @@ func TestResolve_WarnsDeprecatedCodeThemes(t *testing.T) {
 // search.provider was "orama" until the search moved to Lanterno. The old
 // value still builds, as "lanterno", with one warning, from sarde.yaml and
 // from the environment. The default does not warn.
-func TestResolve_SearchProviderOramaIsDeprecated(t *testing.T) {
+func TestResolve_FormerSearchProvidersAreDeprecated(t *testing.T) {
 	var msgs []string
 	restore := devlog.SetSink(func(level, tag, msg string) {
 		if strings.Contains(msg, "search.provider") {
@@ -760,35 +761,41 @@ func TestResolve_SearchProviderOramaIsDeprecated(t *testing.T) {
 		}
 	})
 	defer restore()
-	const want = `search.provider "orama" is deprecated; use "lanterno"`
 
-	path := filepath.Join(t.TempDir(), "sarde.yaml")
-	if err := os.WriteFile(path, []byte("search:\n  provider: orama\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := Resolve(ResolveOptions{ConfigPath: path, Strict: true})
-	if err != nil {
-		t.Fatalf("Resolve: %v", err)
-	}
-	if cfg.Search.Provider != "lanterno" {
-		t.Errorf("Search.Provider = %q, want %q", cfg.Search.Provider, "lanterno")
-	}
-	if len(msgs) != 1 || msgs[0] != want {
-		t.Errorf("warnings = %q, want [%q]", msgs, want)
+	for _, old := range []string{"orama", "lantern"} {
+		t.Run(old, func(t *testing.T) {
+			want := fmt.Sprintf(`search.provider %q is deprecated; use "lanterno"`, old)
+
+			msgs = nil
+			path := filepath.Join(t.TempDir(), "sarde.yaml")
+			if err := os.WriteFile(path, []byte("search:\n  provider: "+old+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := Resolve(ResolveOptions{ConfigPath: path, Strict: true})
+			if err != nil {
+				t.Fatalf("Resolve: %v", err)
+			}
+			if cfg.Search.Provider != "lanterno" {
+				t.Errorf("Search.Provider = %q, want %q", cfg.Search.Provider, "lanterno")
+			}
+			if len(msgs) != 1 || msgs[0] != want {
+				t.Errorf("warnings = %q, want [%q]", msgs, want)
+			}
+
+			msgs = nil
+			t.Setenv("SARDETEST_SEARCH_PROVIDER", old)
+			cfg, err = Resolve(ResolveOptions{ConfigPath: filepath.Join(t.TempDir(), "sarde.yaml"), EnvPrefix: "SARDETEST"})
+			if err != nil {
+				t.Fatalf("Resolve with the environment variable: %v", err)
+			}
+			if cfg.Search.Provider != "lanterno" || len(msgs) != 1 {
+				t.Errorf("from the environment: Search.Provider = %q, warnings = %q", cfg.Search.Provider, msgs)
+			}
+		})
 	}
 
 	msgs = nil
-	t.Setenv("SARDETEST_SEARCH_PROVIDER", "orama")
-	cfg, err = Resolve(ResolveOptions{ConfigPath: filepath.Join(t.TempDir(), "sarde.yaml"), EnvPrefix: "SARDETEST"})
-	if err != nil {
-		t.Fatalf("Resolve with the environment variable: %v", err)
-	}
-	if cfg.Search.Provider != "lanterno" || len(msgs) != 1 {
-		t.Errorf("from the environment: Search.Provider = %q, warnings = %q", cfg.Search.Provider, msgs)
-	}
-
-	msgs = nil
-	cfg, err = Resolve(ResolveOptions{ConfigPath: filepath.Join(t.TempDir(), "sarde.yaml")})
+	cfg, err := Resolve(ResolveOptions{ConfigPath: filepath.Join(t.TempDir(), "sarde.yaml")})
 	if err != nil {
 		t.Fatalf("Resolve without a file: %v", err)
 	}

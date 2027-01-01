@@ -88,7 +88,7 @@ search:
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `search.enabled` | Boolean | `true` | Enable or disable search site-wide. `false` unregisters the plugin: no index, no runtime script, no header button, no modal. |
-| `search.provider` | String | `"lanterno"` | Search provider. Only `"lanterno"` is accepted; any other value fails validation. `"orama"`, the value before Sarde moved to Lanterno, is deprecated: the site builds on Lanterno with a warning. |
+| `search.provider` | String | `"lanterno"` | Search provider. Only `"lanterno"` is accepted; any other value fails validation. The former values `"lantern"` and `"orama"` are deprecated: the site builds on Lanterno with a warning. |
 
 To hide the header button only, set `header.search: false`. The index, the runtime and the modal are still built, so a custom `[data-search-trigger]` element can open search.
 
